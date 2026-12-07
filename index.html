@@ -26,6 +26,48 @@
 <!-- Ajuste para teléfonos: ancho real de pantalla, sin zoom forzado. -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Un agujero negro, rebanado de dos maneras</title>
+<script>
+/* Título de la pestaña y descripción (buscadores, vista previa de enlaces) en cada idioma. */
+window.__META_IDIOMA = {
+  es: {title: "Un agujero negro, rebanado de dos maneras",
+       description: "Explicación interactiva y sin fórmulas de un trabajo de física: qué se mantiene y qué cambia cuando se cambia la forma de rebanar el espacio-tiempo alrededor de un agujero negro."},
+  en: {title: "A black hole, sliced two ways",
+       description: "An interactive explanation, with no formulas, of a physics paper: what stays the same and what changes when you change how space-time is sliced around a black hole."}
+};
+</script>
+<script>
+/* Idioma inicial, decidido antes de pintar la página. Prioridad:
+   1) ?lang=en / ?lang=es en la URL (permite enlazar directo a un idioma);
+   2) la elección guardada en localStorage (el botón ES/EN la guarda);
+   3) el idioma del navegador: español si navigator.language empieza por "es",
+      inglés en cualquier otro caso.
+   Solo se cambia <html lang>; el CSS oculta los textos del otro idioma. */
+(function(){
+  var CLAVE = 'effy-idioma', idioma = null, url = null;
+  try { url = new URLSearchParams(location.search).get('lang'); } catch(e){}
+  if (url === 'en' || url === 'es'){
+    idioma = url;
+    /* Un enlace con ?lang= cuenta como elección: se recuerda para la próxima visita. */
+    try { localStorage.setItem(CLAVE, idioma); } catch(e){}
+  }
+  if (!idioma){
+    try { var g = localStorage.getItem(CLAVE); if (g === 'en' || g === 'es') idioma = g; } catch(e){}
+  }
+  if (!idioma){
+    var nav = String(navigator.language || (navigator.languages && navigator.languages[0]) || 'es').toLowerCase();
+    idioma = nav.indexOf('es') === 0 ? 'es' : 'en';
+  }
+  document.documentElement.lang = idioma;
+  document.documentElement.setAttribute('data-idioma', idioma);
+  /* Título y descripción también desde el principio, si la página los define. */
+  var meta = window.__META_IDIOMA && window.__META_IDIOMA[idioma];
+  if (meta){
+    document.title = meta.title;
+    var md = document.querySelector('meta[name="description"]');
+    if (md) md.setAttribute('content', meta.description);
+  }
+})();
+</script>
 <meta name="description" content="Explicación interactiva y sin fórmulas de un trabajo de física: qué se mantiene y qué cambia cuando se cambia la forma de rebanar el espacio-tiempo alrededor de un agujero negro.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#03040b">
@@ -280,6 +322,31 @@ footer::before{
 ul.enlaces{padding-left:1.1rem}
 ul.enlaces li{margin:.5rem 0}
 .doi{font-variant-numeric:tabular-nums;word-break:break-all}
+/* ---------------------------------------------------------------------------
+   BILINGÜE ES/EN
+   Cada texto traducible está dos veces en el HTML: <span lang="es"> y
+   <span lang="en">. Según el idioma de <html> se oculta uno de los dos. Si el
+   JavaScript falla, <html lang="es"> sigue en español y la página se lee igual.
+--------------------------------------------------------------------------- */
+/* Solo los <span> de texto traducido (clase "t"); los botones ES/EN también llevan
+   lang, pero nunca deben ocultarse. */
+html[lang="es"] .t[lang="en"]{display:none!important}
+html[lang="en"] .t[lang="es"]{display:none!important}
+/* Botón ES/EN: la misma píldora de vidrio que el menú, con el oro del disco
+   marcando el idioma activo. */
+.idioma{position:absolute;top:16px;right:16px;z-index:6;display:inline-flex;gap:2px;padding:4px;
+  background:rgba(12,12,34,.62);border:1px solid var(--borde);border-radius:999px;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.idioma button{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--suave);cursor:pointer;
+  font:600 .8rem/1 var(--sans);letter-spacing:.14em;min-width:44px;min-height:40px;padding:.35rem .65rem;border-radius:999px;
+  transition:background .2s,color .2s}
+.idioma button:hover{color:#fff;background:rgba(255,193,94,.14)}
+.idioma button[aria-pressed="true"]{color:#1a1000;background:linear-gradient(135deg,#ffd98a,#ffb347 60%,#ff8a3d);
+  box-shadow:0 0 16px rgba(255,170,70,.35)}
+
+/* Botón ES/EN: en esta página no hay menú, así que va solo en la esquina superior
+   derecha de la portada, encima del fondo estrellado. */
+
 </style>
 </head>
 
@@ -287,18 +354,25 @@ ul.enlaces li{margin:.5rem 0}
 <!-- Cielo estrellado fijo (decorativo): las capas de estrellas las crea el script de ambiente al final. -->
 <div class="cielo" id="cielo" aria-hidden="true"></div>
 
-<a class="saltar" href="#contenido">Saltar al contenido</a>
+<a class="saltar" href="#contenido"><span class="t" lang="es">Saltar al contenido</span><span class="t" lang="en">Skip to content</span></a>
+
+<!-- Selector de idioma ES/EN. Los dos botones llevan el nombre completo del idioma
+     para lectores de pantalla (aria-label), en ese idioma. -->
+<div class="idioma" role="group" aria-label="Idioma / Language">
+  <button type="button" data-idioma="es" lang="es" aria-pressed="true" aria-label="Español">ES</button>
+  <button type="button" data-idioma="en" lang="en" aria-pressed="false" aria-label="English">EN</button>
+</div>
 
 <!-- Aviso para quien tenga JavaScript apagado: el texto se lee igual, solo faltan los dibujos. -->
-<noscript><p style="background:#fff;color:#000;padding:12px;margin:0">Esta página usa JavaScript para los dibujos y medidores interactivos. El texto se puede leer igual, pero los diagramas no aparecerán.</p></noscript>
+<noscript><p style="background:#fff;color:#000;padding:12px;margin:0"><span class="t" lang="es">Esta página usa JavaScript para los dibujos y medidores interactivos. El texto se puede leer igual, pero los diagramas no aparecerán.</span><span class="t" lang="en">This page uses JavaScript for the interactive drawings and gauges. You can still read the text, but the diagrams won’t appear.</span></p></noscript>
 
 <header class="portada">
   <!-- Agujero negro dibujado en canvas (decorativo; el script de ambiente lo calcula). -->
   <canvas id="heroBH" aria-hidden="true"></canvas>
   <div class="envoltura"><div class="portada-texto">
-    <span class="etiqueta">Explicación sin fórmulas</span>
-    <h1>Un agujero negro, rebanado de dos maneras</h1>
-    <p class="bajada">Qué cambia y qué no cambia cuando cambias la forma de mirar una misma historia. Un trabajo de física sobre una partícula que se acerca a un agujero negro, contado para que lo siga cualquiera con curiosidad.</p>
+    <span class="etiqueta"><span class="t" lang="es">Explicación sin fórmulas</span><span class="t" lang="en">An explanation with no formulas</span></span>
+    <h1><span class="t" lang="es">Un agujero negro, rebanado de dos maneras</span><span class="t" lang="en">A black hole, sliced two ways</span></h1>
+    <p class="bajada"><span class="t" lang="es">Qué cambia y qué no cambia cuando cambias la forma de mirar una misma historia. Un trabajo de física sobre una partícula que se acerca a un agujero negro, contado para que lo siga cualquiera con curiosidad.</span><span class="t" lang="en">What changes and what stays the same when you change the way you look at a single story. This is a physics paper about a particle heading toward a black hole, told so that anyone who’s curious can follow it.</span></p>
   </div></div>
 </header>
 
@@ -309,20 +383,20 @@ ul.enlaces li{margin:.5rem 0}
      SECCIÓN 1 · Qué es un agujero negro, en un minuto
 ========================================================================= -->
 <section aria-labelledby="s1">
-  <h2 id="s1"><span class="num">1</span>Un agujero negro, en un minuto</h2>
+  <h2 id="s1"><span class="num">1</span><span class="t" lang="es">Un agujero negro, en un minuto</span><span class="t" lang="en">A black hole, in one minute</span></h2>
   <div class="texto">
-    <p>Un agujero negro es un lugar donde la gravedad es tan fuerte que, pasada cierta frontera, nada puede volver. Ni la luz. A esa frontera se le llama <strong>horizonte</strong>.</p>
-    <p>Lo raro es lo poco raro que es el horizonte visto de cerca: no hay una pared ni un golpe. Quien lo cruza en caída libre no nota nada especial en ese instante. Simplemente ya no tiene camino de regreso, y todo lo que hay adentro se desliza hacia el centro.</p>
-    <p>El agujero negro de este trabajo es el más sencillo que existe: redondo, sin girar y sin carga eléctrica (se le llama <em>de Schwarzschild</em>). Lo que se le lanza no es una piedra sino una onda de materia, un «paquete» que se comporta como una partícula con masa del tipo del electrón.</p>
-    <p>Al llegar, una parte del paquete cae y otra rebota y se aleja. La pregunta de todo el trabajo cabe en una línea: ¿qué parte de esa historia es del universo y qué parte es de cómo decidimos describirla?</p>
+    <p><span class="t" lang="es">Un agujero negro es un lugar donde la gravedad es tan fuerte que, pasada cierta frontera, nada puede volver. Ni la luz. A esa frontera se le llama <strong>horizonte</strong>.</span><span class="t" lang="en">A black hole is a place where gravity is so strong that, past a certain boundary, nothing can come back. Not even light. That boundary is called the <strong>horizon</strong>.</span></p>
+    <p><span class="t" lang="es">Lo raro es lo poco raro que es el horizonte visto de cerca: no hay una pared ni un golpe. Quien lo cruza en caída libre no nota nada especial en ese instante. Simplemente ya no tiene camino de regreso, y todo lo que hay adentro se desliza hacia el centro.</span><span class="t" lang="en">The strange thing is how unremarkable the horizon is up close: there’s no wall and no jolt. Anyone who crosses it in free fall notices nothing special at that moment. They simply have no way back anymore, and everything inside drifts toward the center.</span></p>
+    <p><span class="t" lang="es">El agujero negro de este trabajo es el más sencillo que existe: redondo, sin girar y sin carga eléctrica (se le llama <em>de Schwarzschild</em>). Lo que se le lanza no es una piedra sino una onda de materia, un «paquete» que se comporta como una partícula con masa del tipo del electrón.</span><span class="t" lang="en">The black hole in this paper is the simplest kind there is: round, not spinning, and with no electric charge (it’s called a <em>Schwarzschild</em> black hole). What gets thrown at it isn’t a stone but a wave of matter, a “packet” that behaves like a particle with mass, of the electron type.</span></p>
+    <p><span class="t" lang="es">Al llegar, una parte del paquete cae y otra rebota y se aleja. La pregunta de todo el trabajo cabe en una línea: ¿qué parte de esa historia es del universo y qué parte es de cómo decidimos describirla?</span><span class="t" lang="en">When it arrives, part of the packet falls in and part bounces and moves away. The question behind the whole paper fits in one line: how much of that story belongs to the universe, and how much to the way we choose to describe it?</span></p>
   </div>
 
   <!-- Dibujo estático (SVG) de las dos suertes del paquete. Tiene título y
        descripción para lectores de pantalla. -->
   <figure style="margin:18px 0">
     <svg viewBox="0 0 640 230" role="img" aria-labelledby="f1t f1d" style="width:100%;max-width:640px;display:block;background:radial-gradient(120% 100% at 25% 50%,rgba(40,28,92,.65),rgba(3,4,12,.85));border:1px solid var(--borde);border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.38)">
-      <title id="f1t">Un paquete de materia llega a un agujero negro</title>
-      <desc id="f1d">A la izquierda hay un círculo negro con borde discontinuo, que es el horizonte. Desde la derecha llega una flecha gruesa, el paquete. Se divide en dos: una flecha que entra al círculo y es casi todo el paquete, y una flecha fina que rebota hacia la derecha.</desc>
+      <title id="f1t" data-attr="text" data-es="Un paquete de materia llega a un agujero negro" data-en="A packet of matter arrives at a black hole">Un paquete de materia llega a un agujero negro</title>
+      <desc id="f1d" data-attr="text" data-es="A la izquierda hay un círculo negro con borde discontinuo, que es el horizonte. Desde la derecha llega una flecha gruesa, el paquete. Se divide en dos: una flecha que entra al círculo y es casi todo el paquete, y una flecha fina que rebota hacia la derecha." data-en="On the left is a black circle with a dashed border, which is the horizon. From the right comes a thick arrow, the packet. It splits in two: an arrow that goes into the circle and is almost all of the packet, and a thin arrow that bounces back to the right.">A la izquierda hay un círculo negro con borde discontinuo, que es el horizonte. Desde la derecha llega una flecha gruesa, el paquete. Se divide en dos: una flecha que entra al círculo y es casi todo el paquete, y una flecha fina que rebota hacia la derecha.</desc>
       <!-- Definiciones de gradiente y brillo para esta figura: halo violeta del agujero y resplandor suave en las líneas. -->
       <defs>
         <radialGradient id="f1halo" cx="50%" cy="50%" r="50%"><stop offset="55%" stop-color="#b69cff" stop-opacity="0"/><stop offset="78%" stop-color="#b69cff" stop-opacity=".35"/><stop offset="100%" stop-color="#ffc15e" stop-opacity="0"/></radialGradient>
@@ -332,21 +406,21 @@ ul.enlaces li{margin:.5rem 0}
       <circle cx="150" cy="115" r="108" fill="url(#f1halo)"/>
       <!-- Disco oscuro del agujero negro y su horizonte discontinuo (violeta, con brillo). -->
       <circle cx="150" cy="115" r="70" fill="#000" stroke="#b69cff" stroke-width="2.5" stroke-dasharray="7 6" filter="url(#f1glow)"/>
-      <text x="150" y="119" fill="#c9c5de" font-size="14" text-anchor="middle">interior</text>
-      <text x="150" y="214" fill="#d8c9ff" font-size="15" text-anchor="middle">horizonte: el punto sin regreso</text>
+      <text x="150" y="119" fill="#c9c5de" font-size="14" text-anchor="middle"><tspan class="t" lang="es">interior</tspan><tspan class="t" lang="en">interior</tspan></text>
+      <text x="150" y="214" fill="#d8c9ff" font-size="15" text-anchor="middle"><tspan class="t" lang="es">horizonte: el punto sin regreso</tspan><tspan class="t" lang="en">horizon: the point of no return</tspan></text>
       <!-- Flecha del paquete entrante. -->
       <path d="M600 115 H395" stroke="#f4efe8" stroke-width="9" stroke-linecap="round" fill="none"/>
       <path d="M408 98 L388 115 L408 132" stroke="#f4efe8" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="500" y="92" fill="#f4efe8" font-size="15" text-anchor="middle">el paquete llega</text>
+      <text x="500" y="92" fill="#f4efe8" font-size="15" text-anchor="middle"><tspan class="t" lang="es">el paquete llega</tspan><tspan class="t" lang="en">the packet arrives</tspan></text>
       <!-- Parte que cae (gruesa) y parte que rebota (fina). -->
       <path d="M375 120 H232" stroke="#5fe3e0" stroke-width="7" stroke-linecap="round" fill="none" filter="url(#f1glow)"/>
       <path d="M244 106 L228 120 L244 134" stroke="#5fe3e0" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="305" y="152" fill="#5fe3e0" font-size="14" text-anchor="middle">casi todo cae</text>
+      <text x="305" y="152" fill="#5fe3e0" font-size="14" text-anchor="middle"><tspan class="t" lang="es">casi todo cae</tspan><tspan class="t" lang="en">almost all of it falls in</tspan></text>
       <path d="M385 100 Q430 40 590 40" stroke="#ff9ec4" stroke-width="2.5" fill="none" stroke-linecap="round"/>
       <path d="M576 31 L592 40 L576 49" stroke="#ff9ec4" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="500" y="28" fill="#ff9ec4" font-size="14" text-anchor="middle">una parte rebota: es R</text>
+      <text x="500" y="28" fill="#ff9ec4" font-size="14" text-anchor="middle"><tspan class="t" lang="es">una parte rebota: es R</tspan><tspan class="t" lang="en">some of it bounces: that’s R</tspan></text>
     </svg>
-    <figcaption class="leyenda" style="margin-top:6px">Dibujo de ideas, no a escala. Más adelante verás las cifras reales.</figcaption>
+    <figcaption class="leyenda" style="margin-top:6px"><span class="t" lang="es">Dibujo de ideas, no a escala. Más adelante verás las cifras reales.</span><span class="t" lang="en">A sketch of the idea, not to scale. You’ll see the real numbers further down.</span></figcaption>
   </figure>
 </section>
 
@@ -354,21 +428,21 @@ ul.enlaces li{margin:.5rem 0}
      SECCIÓN 2 · Cortar el espacio-tiempo como un pan
 ========================================================================= -->
 <section aria-labelledby="s2">
-  <h2 id="s2"><span class="num">2</span>Cortar el espacio-tiempo como un pan</h2>
+  <h2 id="s2"><span class="num">2</span><span class="t" lang="es">Cortar el espacio-tiempo como un pan</span><span class="t" lang="en">Slicing space-time like a loaf of bread</span></h2>
   <div class="texto">
-    <p>Para contar una historia a lo largo del tiempo hay que decidir qué cosas de lugares distintos cuentan como «el mismo instante». Es como rebanar una hogaza: cada rebanada es un «ahora» que abarca todo el espacio. El espacio-tiempo no viene con rebanadas de fábrica, y se puede cortar de muchas maneras.</p>
-    <p>El trabajo compara dos cortes. Prueba tú: cámbialos y mueve el tiempo.</p>
+    <p><span class="t" lang="es">Para contar una historia a lo largo del tiempo hay que decidir qué cosas de lugares distintos cuentan como «el mismo instante». Es como rebanar una hogaza: cada rebanada es un «ahora» que abarca todo el espacio. El espacio-tiempo no viene con rebanadas de fábrica, y se puede cortar de muchas maneras.</span><span class="t" lang="en">To tell a story as time goes by, you have to decide which things in different places count as “the same moment.” It’s like slicing a loaf of bread: each slice is a “now” that covers all of space. Space-time doesn’t come with ready-made slices, and it can be cut in many ways.</span></p>
+    <p><span class="t" lang="es">El trabajo compara dos cortes. Prueba tú: cámbialos y mueve el tiempo.</span><span class="t" lang="en">The paper compares two ways of slicing. Give it a try: switch between them and move time along.</span></p>
   </div>
 
   <div class="tarjeta">
     <!-- Selector de corte (radios nativos; operable con flechas del teclado). -->
     <fieldset>
-      <legend>¿Cómo rebanamos?</legend>
+      <span class="t" lang="es"><legend>¿Cómo rebanamos?</legend></span><span class="t" lang="en"><legend><span class="t" lang="es">¿Cómo rebanamos?</span><span class="t" lang="en">How are we slicing?</span></legend></span>
       <div class="segmentado" id="selCorte2">
         <input type="radio" name="corte2" id="c2e" value="est" checked>
-        <label class="est" for="c2e">Cortes estáticos <small>Los de alguien que se queda quieto, lejos. En el trabajo: «tortuga».</small></label>
+        <label class="est" for="c2e"><span class="t" lang="es">Cortes estáticos</span><span class="t" lang="en">Static slices</span> <small><span class="t" lang="es">Los de alguien que se queda quieto, lejos. En el trabajo: «tortuga».</span><span class="t" lang="en">The ones someone standing still, far away, would use. In the paper: “tortoise.”</span></small></label>
         <input type="radio" name="corte2" id="c2p" value="pg">
-        <label class="pg" for="c2p">Cortes en caída libre <small>Los de alguien que cae con el paquete. En el trabajo: Painlevé–Gullstrand (PG).</small></label>
+        <label class="pg" for="c2p"><span class="t" lang="es">Cortes en caída libre</span><span class="t" lang="en">Free-fall slices</span> <small><span class="t" lang="es">Los de alguien que cae con el paquete. En el trabajo: Painlevé–Gullstrand (PG).</span><span class="t" lang="en">The ones someone falling along with the packet would use. In the paper: Painlevé–Gullstrand (PG).</span></small></label>
       </div>
     </fieldset>
 
@@ -376,14 +450,14 @@ ul.enlaces li{margin:.5rem 0}
     <div class="lienzo">
       <canvas id="diagrama" width="900" height="760"
         role="img"
-        aria-label="Diagrama del espacio-tiempo alrededor de un agujero negro. El eje horizontal es la distancia al centro y el vertical es el tiempo. A la izquierda de la línea del horizonte está el interior. Las rebanadas son líneas; el paquete es un punto que cae.">
-        Diagrama del espacio-tiempo con rebanadas y un paquete que cae hacia el agujero negro. Necesita JavaScript para verse.
+        aria-label="Diagrama del espacio-tiempo alrededor de un agujero negro. El eje horizontal es la distancia al centro y el vertical es el tiempo. A la izquierda de la línea del horizonte está el interior. Las rebanadas son líneas; el paquete es un punto que cae." data-attr="aria-label" data-es="Diagrama del espacio-tiempo alrededor de un agujero negro. El eje horizontal es la distancia al centro y el vertical es el tiempo. A la izquierda de la línea del horizonte está el interior. Las rebanadas son líneas; el paquete es un punto que cae." data-en="Diagram of space-time around a black hole. The horizontal axis is the distance from the center and the vertical axis is time. To the left of the horizon line is the interior. The slices are lines; the packet is a dot that falls.">
+        <span class="t" lang="es">Diagrama del espacio-tiempo con rebanadas y un paquete que cae hacia el agujero negro. Necesita JavaScript para verse.</span><span class="t" lang="en">Diagram of space-time with slices and a packet falling toward the black hole. It needs JavaScript to be shown.</span>
       </canvas>
     </div>
 
     <div class="fila-tiempo">
-      <button id="btnPlay" type="button" aria-pressed="false">▶ Reproducir</button>
-      <label for="tiempo">Momento</label>
+      <button id="btnPlay" type="button" aria-pressed="false">▶ <span class="t" lang="es">Reproducir</span><span class="t" lang="en">Play</span></button>
+      <label for="tiempo"><span class="t" lang="es">Momento</span><span class="t" lang="en">Moment</span></label>
       <input id="tiempo" type="range" min="0" max="1000" value="450" step="1" aria-valuetext="">
     </div>
 
@@ -391,105 +465,105 @@ ul.enlaces li{margin:.5rem 0}
     <p class="relato" id="relato2" aria-live="polite"></p>
 
     <div class="leyenda" aria-hidden="true">
-      <span><i style="border-color:var(--ambar)"></i>rebanadas estáticas</span>
-      <span><i style="border-color:var(--turquesa)"></i>rebanadas en caída libre</span>
-      <span><i style="border-color:var(--rosa);border-top-style:dashed"></i>pared de medición</span>
+      <span><i style="border-color:var(--ambar)"></i><span class="t" lang="es">rebanadas estáticas</span><span class="t" lang="en">static slices</span></span>
+      <span><i style="border-color:var(--turquesa)"></i><span class="t" lang="es">rebanadas en caída libre</span><span class="t" lang="en">free-fall slices</span></span>
+      <span><i style="border-color:var(--rosa);border-top-style:dashed"></i><span class="t" lang="es">pared de medición</span><span class="t" lang="en">measurement wall</span></span>
     </div>
   </div>
 
   <div class="texto">
-    <h3>Cómo leer el dibujo</h3>
-    <p>Hacia la derecha te alejas del agujero negro; hacia arriba pasa el tiempo. La franja oscura de la izquierda es el interior, y la línea que la separa es el horizonte. Los pequeños «V» son conos de luz: muestran hacia dónde puede viajar la luz desde ese punto. Dentro del horizonte los dos lados del cono apuntan hacia el centro, y por eso nada sale.</p>
-    <p>Con los cortes estáticos ocurre algo curioso: las rebanadas se apilan contra el horizonte y ninguna lo cruza. Para ese corte, lo que cae parece frenarse y pegarse al borde sin entrar nunca. Con los cortes en caída libre las rebanadas atraviesan el horizonte sin problema y el paquete entra con ellas. Es la misma historia y el mismo agujero negro. Cambia solo el modo de repartir los «ahoras».</p>
-    <p>Fíjate también en la línea rosa discontinua: es una «pared» a distancia fija del centro, muy cerca del horizonte. Como no se mueve cuando cambias las rebanadas, lo que se cuente al cruzarla tampoco debería depender de ellas. Esa es la clave de la sección siguiente.</p>
+    <h3><span class="t" lang="es">Cómo leer el dibujo</span><span class="t" lang="en">How to read the drawing</span></h3>
+    <p><span class="t" lang="es">Hacia la derecha te alejas del agujero negro; hacia arriba pasa el tiempo. La franja oscura de la izquierda es el interior, y la línea que la separa es el horizonte. Los pequeños «V» son conos de luz: muestran hacia dónde puede viajar la luz desde ese punto. Dentro del horizonte los dos lados del cono apuntan hacia el centro, y por eso nada sale.</span><span class="t" lang="en">Moving right takes you farther from the black hole; moving up is time passing. The dark band on the left is the interior, and the line that separates it is the horizon. The small “V” shapes are light cones: they show which ways light can travel from that point. Inside the horizon, both sides of the cone point toward the center, which is why nothing gets out.</span></p>
+    <p><span class="t" lang="es">Con los cortes estáticos ocurre algo curioso: las rebanadas se apilan contra el horizonte y ninguna lo cruza. Para ese corte, lo que cae parece frenarse y pegarse al borde sin entrar nunca. Con los cortes en caída libre las rebanadas atraviesan el horizonte sin problema y el paquete entra con ellas. Es la misma historia y el mismo agujero negro. Cambia solo el modo de repartir los «ahoras».</span><span class="t" lang="en">With the static slices something curious happens: the slices pile up against the horizon, and none of them crosses it. In that slicing, whatever falls in seems to slow down and stick to the edge without ever going in. With the free-fall slices, the slices pass through the horizon with no trouble, and the packet goes in with them. It’s the same story and the same black hole. The only thing that changes is how the “nows” are divided up.</span></p>
+    <p><span class="t" lang="es">Fíjate también en la línea rosa discontinua: es una «pared» a distancia fija del centro, muy cerca del horizonte. Como no se mueve cuando cambias las rebanadas, lo que se cuente al cruzarla tampoco debería depender de ellas. Esa es la clave de la sección siguiente.</span><span class="t" lang="en">Notice the dashed pink line too: it’s a “wall” at a fixed distance from the center, very close to the horizon. Since it doesn’t move when you change the slices, whatever is counted as it crosses shouldn’t depend on them either. That’s the key to the next section.</span></p>
   </div>
 
-  <p class="simpl"><strong>Simplificación.</strong> Las curvas de las rebanadas salen de las fórmulas reales de los dos cortes para este agujero negro. Pero el paquete, que en el cálculo es una onda con masa, aquí es un punto que sigue la trayectoria de un rayo de luz que cae, solo para ilustrar. Las posiciones y las escalas son de dibujo. La pared está dibujada un poco más separada del horizonte que en el cálculo, para que se distinga. Y las formas intermedias que ves mientras un corte se transforma en el otro son solo animación: el trabajo compara esos dos cortes, no una familia continua entre ellos.</p>
+  <p class="simpl"><span class="t" lang="es"><strong>Simplificación.</strong> Las curvas de las rebanadas salen de las fórmulas reales de los dos cortes para este agujero negro. Pero el paquete, que en el cálculo es una onda con masa, aquí es un punto que sigue la trayectoria de un rayo de luz que cae, solo para ilustrar. Las posiciones y las escalas son de dibujo. La pared está dibujada un poco más separada del horizonte que en el cálculo, para que se distinga. Y las formas intermedias que ves mientras un corte se transforma en el otro son solo animación: el trabajo compara esos dos cortes, no una familia continua entre ellos.</span><span class="t" lang="en"><strong>Simplification.</strong> The curves of the slices come from the real formulas for the two slicings of this black hole. But the packet, which in the calculation is a wave with mass, is drawn here as a dot following the path of an infalling light ray, just to illustrate. The positions and scales are for the drawing only. The wall is drawn a little farther from the horizon than in the calculation, so you can tell them apart. And the in-between shapes you see while one slicing turns into the other are just animation: the paper compares those two slicings, not a continuous family between them.</span></p>
 </section>
 
 <!-- =========================================================================
      SECCIÓN 3 · Qué se mantiene y qué cambia
 ========================================================================= -->
 <section aria-labelledby="s3">
-  <h2 id="s3"><span class="num">3</span>Qué se mantiene y qué cambia</h2>
+  <h2 id="s3"><span class="num">3</span><span class="t" lang="es">Qué se mantiene y qué cambia</span><span class="t" lang="en">What stays the same and what changes</span></h2>
   <div class="texto">
-    <p>Ahora los dos medidores. Los números son los del trabajo, calculados con el paquete que se lanza al agujero negro, y no son una ilustración. Puedes elegir entre los dos paquetes que usa el estudio.</p>
+    <p><span class="t" lang="es">Ahora los dos medidores. Los números son los del trabajo, calculados con el paquete que se lanza al agujero negro, y no son una ilustración. Puedes elegir entre los dos paquetes que usa el estudio.</span><span class="t" lang="en">Now for the two gauges. The numbers are the ones from the paper, calculated for the packet thrown at the black hole, and they aren’t just an illustration. You can pick either of the two packets the study uses.</span></p>
   </div>
 
   <div class="tarjeta">
     <fieldset>
-      <legend>¿Cómo rebanamos?</legend>
+      <span class="t" lang="es"><legend>¿Cómo rebanamos?</legend></span><span class="t" lang="en"><legend><span class="t" lang="es">¿Cómo rebanamos?</span><span class="t" lang="en">How are we slicing?</span></legend></span>
       <div class="segmentado" id="selCorte3">
         <input type="radio" name="corte3" id="c3e" value="est" checked>
-        <label class="est" for="c3e">Cortes estáticos</label>
+        <label class="est" for="c3e"><span class="t" lang="es">Cortes estáticos</span><span class="t" lang="en">Static slices</span></label>
         <input type="radio" name="corte3" id="c3p" value="pg">
-        <label class="pg" for="c3p">Cortes en caída libre (PG)</label>
+        <label class="pg" for="c3p"><span class="t" lang="es">Cortes en caída libre (PG)</span><span class="t" lang="en">Free-fall slices (PG)</span></label>
       </div>
     </fieldset>
     <fieldset>
-      <legend>¿Qué paquete lanzamos?</legend>
+      <span class="t" lang="es"><legend>¿Qué paquete lanzamos?</legend></span><span class="t" lang="en"><legend><span class="t" lang="es">¿Qué paquete lanzamos?</span><span class="t" lang="en">Which packet are we throwing?</span></legend></span>
       <div class="segmentado" id="selPaquete">
         <input type="radio" name="paq" id="pqA" value="A" checked>
-        <label class="pq" for="pqA">Paquete A <small>El principal del trabajo (masa 1.2). Casi todo cae.</small></label>
+        <label class="pq" for="pqA"><span class="t" lang="es">Paquete A</span><span class="t" lang="en">Packet A</span> <small><span class="t" lang="es">El principal del trabajo (masa 1.2). Casi todo cae.</span><span class="t" lang="en">The main one in the paper (mass 1.2). Almost all of it falls in.</span></small></label>
         <input type="radio" name="paq" id="pqB" value="B">
-        <label class="pq" for="pqB">Paquete B <small>Más lento y ligero (masa 0.4), cerca del umbral. Rebota bastante más.</small></label>
+        <label class="pq" for="pqB"><span class="t" lang="es">Paquete B</span><span class="t" lang="en">Packet B</span> <small><span class="t" lang="es">Más lento y ligero (masa 0.4), cerca del umbral. Rebota bastante más.</span><span class="t" lang="en">Slower and lighter (mass 0.4), close to the threshold. Much more of it bounces.</span></small></label>
       </div>
     </fieldset>
 
     <div class="medidores">
       <!-- MEDIDOR 1: R, la probabilidad de rebote. Escala de 0 a 0.1 (ampliada). -->
       <div class="medidor tarjeta" style="background:var(--panel2)">
-        <h3>R · probabilidad de rebote</h3>
+        <h3><span class="t" lang="es">R · probabilidad de rebote</span><span class="t" lang="en">R · bounce probability</span></h3>
         <svg id="gR" viewBox="0 0 200 128" role="img" aria-labelledby="gRt gRd">
-          <title id="gRt">Medidor de R</title>
-          <desc id="gRd">Aguja casi quieta cerca del extremo izquierdo de la escala, que va de 0 a 0.1. Al cambiar de corte no se mueve de forma visible.</desc>
+          <title id="gRt" data-attr="text" data-es="Medidor de R" data-en="R gauge">Medidor de R</title>
+          <desc id="gRd" data-attr="text" data-es="Aguja casi quieta cerca del extremo izquierdo de la escala, que va de 0 a 0.1. Al cambiar de corte no se mueve de forma visible." data-en="Needle almost still near the left end of the scale, which runs from 0 to 0.1. When you switch slicing, it doesn’t move in any visible way.">Aguja casi quieta cerca del extremo izquierdo de la escala, que va de 0 a 0.1. Al cambiar de corte no se mueve de forma visible.</desc>
         </svg>
         <div class="valor"><span id="vR">–</span><small id="vRsub"></small></div>
         <p class="veredicto fijo" id="verR"></p>
       </div>
       <!-- MEDIDOR 2: Dx, alineamiento del espín. Escala de 0 a 1. -->
       <div class="medidor tarjeta" style="background:var(--panel2)">
-        <h3>Dx · alineamiento del espín</h3>
+        <h3><span class="t" lang="es">Dx · alineamiento del espín</span><span class="t" lang="en">Dx · spin alignment</span></h3>
         <svg id="gD" viewBox="0 0 200 128" role="img" aria-labelledby="gDt gDd">
-          <title id="gDt">Medidor de Dx</title>
-          <desc id="gDd">Aguja sobre una escala de 0 a 1. Al cambiar de corte la aguja se mueve; la marca punteada muestra dónde estaba con el otro corte.</desc>
+          <title id="gDt" data-attr="text" data-es="Medidor de Dx" data-en="Dx gauge">Medidor de Dx</title>
+          <desc id="gDd" data-attr="text" data-es="Aguja sobre una escala de 0 a 1. Al cambiar de corte la aguja se mueve; la marca punteada muestra dónde estaba con el otro corte." data-en="Needle on a scale from 0 to 1. When you switch slicing, the needle moves; the dotted mark shows where it was with the other slicing.">Aguja sobre una escala de 0 a 1. Al cambiar de corte la aguja se mueve; la marca punteada muestra dónde estaba con el otro corte.</desc>
         </svg>
         <div class="valor"><span id="vD">–</span><small id="vDsub"></small></div>
         <p class="veredicto cambia" id="verD"></p>
       </div>
     </div>
-    <p class="leyenda" style="margin-top:0">La aguja punteada y tenue marca el valor con el otro corte.</p>
+    <p class="leyenda" style="margin-top:0"><span class="t" lang="es">La aguja punteada y tenue marca el valor con el otro corte.</span><span class="t" lang="en">The faint dotted needle marks the value with the other slicing.</span></p>
 
     <div class="envoltura-tabla">
       <table class="tabla" id="tabla">
-        <caption id="tablaCap">Los mismos números en tabla.</caption>
-        <thead><tr><th scope="col">Cantidad</th><th scope="col">Cortes estáticos</th><th scope="col">Cortes PG</th></tr></thead>
+        <caption id="tablaCap"><span class="t" lang="es">Los mismos números en tabla.</span><span class="t" lang="en">The same numbers in a table.</span></caption>
+        <thead><tr><th scope="col"><span class="t" lang="es">Cantidad</span><span class="t" lang="en">Quantity</span></th><th scope="col"><span class="t" lang="es">Cortes estáticos</span><span class="t" lang="en">Static slices</span></th><th scope="col"><span class="t" lang="es">Cortes PG</span><span class="t" lang="en">PG slices</span></th></tr></thead>
         <tbody id="tablaCuerpo"></tbody>
       </table>
     </div>
   </div>
 
   <div class="texto">
-    <h3>R: lo que cruza la pared</h3>
-    <p>R es la probabilidad de que el paquete rebote en lugar de caer. Se mide en la pared fija de la sección anterior, contando lo que cruza mientras pasa el tiempo. Con el paquete A, R vale unos 0.0048: casi 5 de cada 1000. Al cambiar de corte, la aguja ni se mueve. La diferencia es de seis millonésimas, más pequeña que el error numérico del propio cálculo.</p>
+    <h3><span class="t" lang="es">R: lo que cruza la pared</span><span class="t" lang="en">R: what crosses the wall</span></h3>
+    <p><span class="t" lang="es">R es la probabilidad de que el paquete rebote en lugar de caer. Se mide en la pared fija de la sección anterior, contando lo que cruza mientras pasa el tiempo. Con el paquete A, R vale unos 0.0048: casi 5 de cada 1000. Al cambiar de corte, la aguja ni se mueve. La diferencia es de seis millonésimas, más pequeña que el error numérico del propio cálculo.</span><span class="t" lang="en">R is the probability that the packet bounces instead of falling in. It’s measured at the fixed wall from the previous section, by counting what crosses it as time passes. With packet A, R is about 0.0048: almost 5 out of every 1000. When you switch slicing, the needle doesn’t budge. The difference is six millionths, smaller than the numerical error of the calculation itself.</span></p>
     <p id="notaR"></p>
-    <h3>Dx: la flechita del espín</h3>
-    <p>La onda de una partícula como el electrón lleva consigo una pequeña «flechita» interna, el vector de Bloch. Dx mide cuánto se inclina esa flecha hacia una dirección concreta. En el caso más simple, el de una partícula libre, Dx dice qué parte de su energía es movimiento, y la parte restante, llamada Cx, qué parte es masa. Con el paquete A, Dx pasa de 0.665 en los cortes estáticos a 0.449 en los de caída libre, aunque es la misma onda. Con el paquete B el cambio es mucho más pequeño (de 0.629 a 0.617), pero otras cifras de la tabla sí se mueven.</p>
-    <p>Ojo con una cosa: cada corte va acompañado de su propio observador de referencia, el que se queda quieto y el que cae. El trabajo dice que cualquier afirmación sobre Dx debe nombrar el observador y la rebanada. Además, solo el instante inicial se puede comparar de forma limpia entre los dos cortes, y es el que muestran los medidores.</p>
+    <h3><span class="t" lang="es">Dx: la flechita del espín</span><span class="t" lang="en">Dx: the little spin arrow</span></h3>
+    <p><span class="t" lang="es">La onda de una partícula como el electrón lleva consigo una pequeña «flechita» interna, el vector de Bloch. Dx mide cuánto se inclina esa flecha hacia una dirección concreta. En el caso más simple, el de una partícula libre, Dx dice qué parte de su energía es movimiento, y la parte restante, llamada Cx, qué parte es masa. Con el paquete A, Dx pasa de 0.665 en los cortes estáticos a 0.449 en los de caída libre, aunque es la misma onda. Con el paquete B el cambio es mucho más pequeño (de 0.629 a 0.617), pero otras cifras de la tabla sí se mueven.</span><span class="t" lang="en">The wave of a particle like the electron carries a small internal “arrow,” the Bloch vector. Dx measures how much that arrow tilts toward a particular direction. In the simplest case, that of a free particle, Dx tells what share of its energy is motion, and the remaining share, called Cx, what share is mass. With packet A, Dx goes from 0.665 in the static slices to 0.449 in the free-fall ones, even though it’s the same wave. With packet B the change is much smaller (from 0.629 to 0.617), but other figures in the table do move.</span></p>
+    <p><span class="t" lang="es">Ojo con una cosa: cada corte va acompañado de su propio observador de referencia, el que se queda quieto y el que cae. El trabajo dice que cualquier afirmación sobre Dx debe nombrar el observador y la rebanada. Además, solo el instante inicial se puede comparar de forma limpia entre los dos cortes, y es el que muestran los medidores.</span><span class="t" lang="en">Watch out for one thing: each slicing comes with its own reference observer, the one who stays still and the one who falls. The paper says that any statement about Dx has to name the observer and the slice. Also, only the initial moment can be compared cleanly between the two slicings, and that’s the one the gauges show.</span></p>
   </div>
 
   <!-- La trampa: copiar los datos punto por punto en vez de transportarlos. -->
   <div class="tarjeta" style="margin-top:18px;border-color:var(--rosa)">
-    <h3 style="margin-top:0">Una trampa en la que es fácil caer</h3>
-    <p>Para comparar dos cortes hay que partir de la <em>misma</em> onda en los dos. Si en vez de llevarla de una rebanada a la otra con cuidado copias sus valores punto por punto, estás comparando ondas distintas. Aprieta el botón para ver qué pasa con R.</p>
-    <button id="btnTrampa" type="button" aria-expanded="false" aria-controls="panelTrampa">Ver qué pasa si copio sin cuidado</button>
+    <h3 style="margin-top:0"><span class="t" lang="es">Una trampa en la que es fácil caer</span><span class="t" lang="en">An easy trap to fall into</span></h3>
+    <p><span class="t" lang="es">Para comparar dos cortes hay que partir de la <em>misma</em> onda en los dos. Si en vez de llevarla de una rebanada a la otra con cuidado copias sus valores punto por punto, estás comparando ondas distintas. Aprieta el botón para ver qué pasa con R.</span><span class="t" lang="en">To compare two slicings, you have to start from the <em>same</em> wave in both. If instead of carefully carrying it from one slice to the other you copy its values point by point, you’re comparing different waves. Press the button to see what happens to R.</span></p>
+    <button id="btnTrampa" type="button" aria-expanded="false" aria-controls="panelTrampa"><span class="t" lang="es">Ver qué pasa si copio sin cuidado</span><span class="t" lang="en">See what happens if I copy carelessly</span></button>
     <div id="panelTrampa" hidden>
       <div class="barra">
-        <div>R con el cálculo bien hecho (transporte): <b id="trBien"></b></div>
+        <div><span class="t" lang="es">R con el cálculo bien hecho (transporte):</span><span class="t" lang="en">R with the calculation done properly (transport):</span> <b id="trBien"></b></div>
         <div class="pista"><div class="relleno" id="bBien" style="background:var(--turquesa);width:0"></div></div>
       </div>
       <div class="barra">
-        <div>R copiando punto por punto: <b id="trMal"></b></div>
+        <div><span class="t" lang="es">R copiando punto por punto:</span><span class="t" lang="en">R copying point by point:</span> <b id="trMal"></b></div>
         <div class="pista"><div class="relleno" id="bMal" style="background:var(--rosa);width:0"></div></div>
       </div>
       <p id="trTexto"></p>
@@ -501,15 +575,15 @@ ul.enlaces li{margin:.5rem 0}
      SECCIÓN 4 · Por qué importa
 ========================================================================= -->
 <section aria-labelledby="s4">
-  <h2 id="s4"><span class="num">4</span>Por qué importa</h2>
+  <h2 id="s4"><span class="num">4</span><span class="t" lang="es">Por qué importa</span><span class="t" lang="en">Why it matters</span></h2>
   <div class="texto">
-    <p>Piensa en una montaña. La altura de la cima sobre el nivel del mar es la misma suba quien suba y por el sendero que sea. En cambio, lo empinado que se siente el camino depende del sendero que elijas. Si quieres decir algo sobre la montaña, la altura te sirve; la pendiente de tu camino solo habla de tu camino.</p>
-    <p>En física pasa lo mismo con los cortes del espacio-tiempo. Una afirmación seria tiene que apoyarse en cantidades que no dependan de cómo se rebanó. Aquí, R pasa esa prueba y Dx no. Eso no vuelve «malo» a Dx. Solo obliga a decir siempre desde qué rebanada y para qué observador se está hablando.</p>
-    <p>Hay además una razón práctica. Un laboratorio puede reproducir una ecuación, pero no un espacio-tiempo: con iones atrapados o átomos fríos se puede imitar cómo se mueve una partícula cuya masa cambia de un lugar a otro, y no hay horizonte ni rebanadas que elegir. Por eso un simulador así solo puede poner a prueba afirmaciones que no dependan del corte. R es de esas. El trabajo comprobó además que perfiles de masa sin horizonte alguno, con la misma masa local o la misma pendiente de masa, reproducen el rebote del agujero negro con una diferencia de entre una diezmillonésima y dos diezmilésimas.</p>
-    <p>Los números de R, además, se mantienen cuando se mira muy lejos en el tiempo. Con el paquete B, a tiempos enormes, el rebote total tiende a R(∞) = 0.0481, con un margen de ±0.0011, en los dos cortes. Coinciden hasta unas ocho cienmilésimas.</p>
+    <p><span class="t" lang="es">Piensa en una montaña. La altura de la cima sobre el nivel del mar es la misma suba quien suba y por el sendero que sea. En cambio, lo empinado que se siente el camino depende del sendero que elijas. Si quieres decir algo sobre la montaña, la altura te sirve; la pendiente de tu camino solo habla de tu camino.</span><span class="t" lang="en">Think of a mountain. The height of the summit above sea level is the same no matter who climbs it or which trail they take. How steep the path feels, on the other hand, depends on the trail you choose. If you want to say something about the mountain, the height helps you; the slope of your path only tells you about your path.</span></p>
+    <p><span class="t" lang="es">En física pasa lo mismo con los cortes del espacio-tiempo. Una afirmación seria tiene que apoyarse en cantidades que no dependan de cómo se rebanó. Aquí, R pasa esa prueba y Dx no. Eso no vuelve «malo» a Dx. Solo obliga a decir siempre desde qué rebanada y para qué observador se está hablando.</span><span class="t" lang="en">In physics, the same thing happens with the slicings of space-time. A serious claim has to rest on quantities that don’t depend on how it was sliced. Here, R passes that test and Dx doesn’t. That doesn’t make Dx “bad.” It just means you always have to say which slice you’re talking from, and for which observer.</span></p>
+    <p><span class="t" lang="es">Hay además una razón práctica. Un laboratorio puede reproducir una ecuación, pero no un espacio-tiempo: con iones atrapados o átomos fríos se puede imitar cómo se mueve una partícula cuya masa cambia de un lugar a otro, y no hay horizonte ni rebanadas que elegir. Por eso un simulador así solo puede poner a prueba afirmaciones que no dependan del corte. R es de esas. El trabajo comprobó además que perfiles de masa sin horizonte alguno, con la misma masa local o la misma pendiente de masa, reproducen el rebote del agujero negro con una diferencia de entre una diezmillonésima y dos diezmilésimas.</span><span class="t" lang="en">There’s also a practical reason. A laboratory can reproduce an equation, but not a space-time: with trapped ions or cold atoms, you can mimic how a particle moves when its mass changes from one place to another, and there’s no horizon and no slices to choose. So a simulator like that can only test claims that don’t depend on the slicing. R is one of those. The paper also checked that mass profiles with no horizon at all, with the same local mass or the same mass slope, reproduce the black hole’s bounce with a difference of between one ten-millionth and two ten-thousandths.</span></p>
+    <p><span class="t" lang="es">Los números de R, además, se mantienen cuando se mira muy lejos en el tiempo. Con el paquete B, a tiempos enormes, el rebote total tiende a R(∞) = 0.0481, con un margen de ±0.0011, en los dos cortes. Coinciden hasta unas ocho cienmilésimas.</span><span class="t" lang="en">The numbers for R also hold up when you look very far ahead in time. With packet B, at huge times, the total bounce tends to R(∞) = 0.0481, with a margin of ±0.0011, in both slicings. They agree to within about eight hundred-thousandths.</span></p>
 
-    <h3>Lo que este trabajo no dice</h3>
-    <p>Es un modelo simplificado, de una dimensión de espacio más el tiempo, y no un agujero negro completo en tres dimensiones. El resultado de R(∞) se apoya en un solo paquete y es un intervalo, no un valor exacto. Y el propio trabajo cuenta lo que le salió mal: cinco hipótesis concretas, sobre el espín, sobre la cola del rebote y sobre el temblor rápido de la partícula, fallaron frente a criterios fijados de antemano (una de ellas quedó formalmente sin veredicto), y las publica todas.</p>
+    <h3><span class="t" lang="es">Lo que este trabajo no dice</span><span class="t" lang="en">What this paper doesn’t say</span></h3>
+    <p><span class="t" lang="es">Es un modelo simplificado, de una dimensión de espacio más el tiempo, y no un agujero negro completo en tres dimensiones. El resultado de R(∞) se apoya en un solo paquete y es un intervalo, no un valor exacto. Y el propio trabajo cuenta lo que le salió mal: cinco hipótesis concretas, sobre el espín, sobre la cola del rebote y sobre el temblor rápido de la partícula, fallaron frente a criterios fijados de antemano (una de ellas quedó formalmente sin veredicto), y las publica todas.</span><span class="t" lang="en">It’s a simplified model, with one dimension of space plus time, not a full black hole in three dimensions. The R(∞) result rests on a single packet and is an interval, not an exact value. And the paper itself tells you what went wrong: five specific hypotheses, about the spin, about the tail of the bounce, and about the particle’s rapid jitter, failed against criteria set in advance (one of them was formally left without a verdict), and it publishes all of them.</span></p>
   </div>
 </section>
 
@@ -517,41 +591,41 @@ ul.enlaces li{margin:.5rem 0}
      SECCIÓN 5 · Para saber más
 ========================================================================= -->
 <section aria-labelledby="s5">
-  <h2 id="s5"><span class="num">5</span>Para saber más</h2>
+  <h2 id="s5"><span class="num">5</span><span class="t" lang="es">Para saber más</span><span class="t" lang="en">To learn more</span></h2>
   <div class="texto">
-    <p>Todo lo de esta página sale del trabajo original y de sus datos abiertos. Si quieres verificarlo o ir más a fondo, están aquí:</p>
+    <p><span class="t" lang="es">Todo lo de esta página sale del trabajo original y de sus datos abiertos. Si quieres verificarlo o ir más a fondo, están aquí:</span><span class="t" lang="en">Everything on this page comes from the original paper and its open data. If you want to check it or go deeper, here they are:</span></p>
     <ul class="enlaces">
-      <li><strong>El artículo</strong> (en inglés, con fórmulas): <em>Foliation Invariance of Late-Time Dirac Flux and Slice-Dependent Bloch Observables in Painlevé–Gullstrand Coordinates</em>.<br>
+      <li><span class="t" lang="es"><strong>El artículo</strong> (en inglés, con fórmulas):</span><span class="t" lang="en"><strong>The paper</strong> (in English, with formulas):</span> <em>Foliation Invariance of Late-Time Dirac Flux and Slice-Dependent Bloch Observables in Painlevé–Gullstrand Coordinates</em>.<br>
         <a class="doi" href="https://doi.org/10.5281/zenodo.24852793" rel="noopener">https://doi.org/10.5281/zenodo.24852793</a></li>
-      <li><strong>Los datos y el código</strong> (protocolos fijados, resúmenes numéricos y guiones de las figuras):<br>
+      <li><span class="t" lang="es"><strong>Los datos y el código</strong> (protocolos fijados, resúmenes numéricos y guiones de las figuras):</span><span class="t" lang="en"><strong>The data and code</strong> (frozen protocols, numerical summaries, and scripts for the figures):</span><br>
         <a class="doi" href="https://doi.org/10.5281/zenodo.24642034" rel="noopener">https://doi.org/10.5281/zenodo.24642034</a></li>
     </ul>
 
-    <p style="margin-top:1.4rem"><strong>Autoría:</strong> <a href="https://orcid.org/0009-0004-5620-5352" rel="noopener">Dr. Effy Viridis, Investigadora independiente, El Salvador, ORCID 0009-0004-5620-5352</a>.</p>
+    <p style="margin-top:1.4rem"><span class="t" lang="es"><strong>Autoría:</strong></span><span class="t" lang="en"><strong>Author:</strong></span> <a href="https://orcid.org/0009-0004-5620-5352" rel="noopener"><span class="t" lang="es">Dr. Effy Viridis, Investigadora independiente, El Salvador, ORCID 0009-0004-5620-5352</span><span class="t" lang="en">Dr. Effy Viridis, Independent Researcher, El Salvador, ORCID 0009-0004-5620-5352</span></a>.</p>
 
-    <h3>Uso de herramientas de IA</h3>
-    <p><strong>Shoggothsito</strong> (un agente de Grok Bot) construyó esta página y escribió sus explicaciones. En el trabajo original, bajo la dirección de Effy, ese mismo agente escribió y ejecutó el código numérico, ayudó a contrastar resultados y a comprobar las referencias, y redactó y editó el texto del manuscrito. Effy revisa el contenido de esta página y responde por él. Las herramientas de IA no son autoras.</p>
+    <h3><span class="t" lang="es">Uso de herramientas de IA</span><span class="t" lang="en">Use of AI tools</span></h3>
+    <p><span class="t" lang="es"><strong>Shoggothsito</strong> (un agente de Grok Bot) construyó esta página y escribió sus explicaciones. En el trabajo original, bajo la dirección de Effy, ese mismo agente escribió y ejecutó el código numérico, ayudó a contrastar resultados y a comprobar las referencias, y redactó y editó el texto del manuscrito. Effy revisa el contenido de esta página y responde por él. Las herramientas de IA no son autoras.</span><span class="t" lang="en"><strong>Shoggothsito</strong> (a Grok Bot agent) built this page and wrote its explanations. In the original paper, under Effy’s direction, that same agent wrote and ran the numerical code, helped cross-check results and verify the references, and drafted and edited the manuscript text. Effy reviews the content of this page and is responsible for it. AI tools are not authors.</span></p>
 
     <details>
-      <summary>Resumen de todas las simplificaciones</summary>
+      <summary><span class="t" lang="es">Resumen de todas las simplificaciones</span><span class="t" lang="en">Summary of all the simplifications</span></summary>
       <ul>
-        <li>El paquete es una onda con masa en el cálculo; en el diagrama es un punto que sigue un rayo de luz.</li>
-        <li>Las curvas de las rebanadas son las de las fórmulas, pero las escalas y la pared de medición están ajustadas para verse.</li>
-        <li>La transición entre un corte y otro es animación; el trabajo estudia solo dos cortes.</li>
-        <li>Dx y Cx como «movimiento» y «masa» valen exactamente para una partícula libre sencilla; para la onda completa son una guía.</li>
-        <li>Todo el modelo vive en una dimensión de espacio más el tiempo, no en tres dimensiones.</li>
-        <li>Las agujas de los medidores usan escalas pensadas para leerse bien; las cifras exactas están debajo, en texto y en tabla.</li>
+        <li><span class="t" lang="es">El paquete es una onda con masa en el cálculo; en el diagrama es un punto que sigue un rayo de luz.</span><span class="t" lang="en">In the calculation the packet is a wave with mass; in the diagram it’s a dot that follows a light ray.</span></li>
+        <li><span class="t" lang="es">Las curvas de las rebanadas son las de las fórmulas, pero las escalas y la pared de medición están ajustadas para verse.</span><span class="t" lang="en">The curves of the slices are the ones from the formulas, but the scales and the measurement wall are adjusted so they’re easy to see.</span></li>
+        <li><span class="t" lang="es">La transición entre un corte y otro es animación; el trabajo estudia solo dos cortes.</span><span class="t" lang="en">The transition from one slicing to the other is animation; the paper studies only two slicings.</span></li>
+        <li><span class="t" lang="es">Dx y Cx como «movimiento» y «masa» valen exactamente para una partícula libre sencilla; para la onda completa son una guía.</span><span class="t" lang="en">Reading Dx and Cx as “motion” and “mass” is exact for a simple free particle; for the full wave it’s a guide.</span></li>
+        <li><span class="t" lang="es">Todo el modelo vive en una dimensión de espacio más el tiempo, no en tres dimensiones.</span><span class="t" lang="en">The whole model lives in one dimension of space plus time, not in three dimensions.</span></li>
+        <li><span class="t" lang="es">Las agujas de los medidores usan escalas pensadas para leerse bien; las cifras exactas están debajo, en texto y en tabla.</span><span class="t" lang="en">The gauge needles use scales designed to be easy to read; the exact figures are below, in the text and in the table.</span></li>
       </ul>
     </details>
 
     <details>
-      <summary>Palabras que aparecen</summary>
+      <summary><span class="t" lang="es">Palabras que aparecen</span><span class="t" lang="en">Words you’ll see here</span></summary>
       <dl>
-        <dt><strong>Foliación</strong></dt><dd>Una manera de rebanar el espacio-tiempo en «ahoras».</dd>
-        <dt><strong>Tortuga (estática)</strong></dt><dd>El corte que usaría alguien quieto y lejano.</dd>
-        <dt><strong>Painlevé–Gullstrand (PG)</strong></dt><dd>El corte pensado para alguien que cae; atraviesa el horizonte.</dd>
-        <dt><strong>Vector de Bloch</strong></dt><dd>La «flechita» que resume el estado interno de espín de la onda.</dd>
-        <dt><strong>Invariante</strong></dt><dd>Que da lo mismo sin importar cómo se rebane o desde dónde se mire.</dd>
+        <dt><span class="t" lang="es"><strong>Foliación</strong></span><span class="t" lang="en"><strong>Foliation</strong></span></dt><dd><span class="t" lang="es">Una manera de rebanar el espacio-tiempo en «ahoras».</span><span class="t" lang="en">A way of slicing space-time into “nows.”</span></dd>
+        <dt><span class="t" lang="es"><strong>Tortuga (estática)</strong></span><span class="t" lang="en"><strong>Tortoise (static)</strong></span></dt><dd><span class="t" lang="es">El corte que usaría alguien quieto y lejano.</span><span class="t" lang="en">The slicing that someone still and far away would use.</span></dd>
+        <dt><strong>Painlevé–Gullstrand (PG)</strong></dt><dd><span class="t" lang="es">El corte pensado para alguien que cae; atraviesa el horizonte.</span><span class="t" lang="en">The slicing designed for someone who is falling; it crosses the horizon.</span></dd>
+        <dt><span class="t" lang="es"><strong>Vector de Bloch</strong></span><span class="t" lang="en"><strong>Bloch vector</strong></span></dt><dd><span class="t" lang="es">La «flechita» que resume el estado interno de espín de la onda.</span><span class="t" lang="en">The “little arrow” that sums up the wave’s internal spin state.</span></dd>
+        <dt><span class="t" lang="es"><strong>Invariante</strong></span><span class="t" lang="en"><strong>Invariant</strong></span></dt><dd><span class="t" lang="es">Que da lo mismo sin importar cómo se rebane o desde dónde se mire.</span><span class="t" lang="en">Giving the same result no matter how you slice or where you look from.</span></dd>
       </dl>
     </details>
   </div>
@@ -562,11 +636,76 @@ ul.enlaces li{margin:.5rem 0}
 
 <footer>
   <div class="envoltura">
-    Página de un solo archivo, sin conexión a internet y sin rastreadores. Los números salen del artículo y de los resúmenes de datos citados arriba; si alguna cifra te parece rara, el artículo manda.
+    <span class="t" lang="es">Página de un solo archivo, sin conexión a internet y sin rastreadores. Los números salen del artículo y de los resúmenes de datos citados arriba; si alguna cifra te parece rara, el artículo manda.</span><span class="t" lang="en">A single-file page that works offline and has no trackers. The numbers come from the paper and the data summaries cited above; if any figure looks odd to you, the paper has the final say.</span>
   </div>
 </footer>
 
 <script>
+
+/* ---------------------------------------------------------------------------
+   TEXTOS DINÁMICOS EN ES/EN
+   Estos textos no están en el HTML porque JavaScript los escribe o los pinta en
+   el canvas (etiquetas del diagrama, relato, medidores, tabla, botón de la
+   trampa). Cada clave tiene su versión española (igual a la original) y la
+   inglesa. tr_('clave') devuelve la del idioma actual, leído de <html lang>, que
+   fija el sistema de idioma de la página.
+--------------------------------------------------------------------------- */
+var T = {
+  es: {
+    dHorizonte:'horizonte', dInterior:'interior', dPared:'pared',
+    dDistancia:'distancia al centro →', dTiempo:'tiempo →',
+    dFranja:'la rebanada elegida, vista de lado:',
+    relatoEstFuera:'Con cortes estáticos, en este «ahora» el paquete sigue lejos del horizonte y se acerca.',
+    relatoEstDentro:'Con cortes estáticos, el paquete se pega al horizonte y la rebanada nunca lo cruza. Sigue «sin entrar» por mucho que avance el tiempo.',
+    relatoPgFuera:'Con cortes en caída libre, en este «ahora» el paquete sigue fuera, acercándose.',
+    relatoPgBorde:'Con cortes en caída libre, el paquete llega al horizonte sin que la rebanada tenga ningún problema.',
+    relatoPgDentro:'Con cortes en caída libre, la rebanada atraviesa el horizonte y el paquete ya está adentro, rumbo al centro.',
+    corteEst:'cortes estáticos', cortePg:'cortes PG',
+    con:'con ',
+    verR:'Casi no cambia: la diferencia entre cortes es de {d}.',
+    verD:'Cambia: pasa de {a} (estáticos) a {b} (PG), unos {c} de diferencia.',
+    notaA:'Con el paquete A todo está asentado: el rebote se asienta pronto en un valor fijo, y los dos cortes dan R casi idéntico: se separan por seis millonésimas.',
+    notaB:'Con el paquete B, a tiempo 800 el rebote todavía bajaba despacio, y por eso la diferencia entre cortes (dos diezmilésimas) es mayor. El propio trabajo avisa de ello, y por eso estudia también el límite a tiempos enormes (ver sección 4), donde los dos cortes coinciden mejor.',
+    filaR:'R (rebote en la pared)', filaD:'Dx (alineamiento del espín)', filaC:'Cx (coherencia)', filaS:'|s| (largo de la flechita)',
+    tablaCap:'Paquete {p}, instante inicial. R se mide en la pared fija; las demás son del vector de Bloch (Sec. III E del trabajo).',
+    trTexto:'Con el paquete {p}, la copia descuidada da un R unas {n} veces mayor, y además la onda copiada ni siquiera conserva su cantidad total: en lugar de 1 tiene solo 0.76 de probabilidad. No es física nueva: es un error de comparación. El trabajo dice que sus mayores discrepancias vinieron de errores de este tipo y no de la física.',
+    desliz:'momento {n} por ciento, {donde}',
+    fuera:'paquete fuera del horizonte', borde:'paquete en el borde del horizonte', dentro:'paquete dentro del agujero negro',
+    reproducir:'▶ Reproducir', pausa:'❚❚ Pausa',
+    trampaVer:'Ver qué pasa si copio sin cuidado', trampaOcultar:'Ocultar'
+  },
+  en: {
+    dHorizonte:'horizon', dInterior:'interior', dPared:'wall',
+    dDistancia:'distance from the center →', dTiempo:'time →',
+    dFranja:'the chosen slice, seen from the side:',
+    relatoEstFuera:'With static slices, in this “now” the packet is still far from the horizon and getting closer.',
+    relatoEstDentro:'With static slices, the packet sticks to the horizon and the slice never crosses it. It stays “not inside” no matter how far time moves on.',
+    relatoPgFuera:'With free-fall slices, in this “now” the packet is still outside, getting closer.',
+    relatoPgBorde:'With free-fall slices, the packet reaches the horizon and the slice has no trouble at all.',
+    relatoPgDentro:'With free-fall slices, the slice crosses the horizon and the packet is already inside, heading for the center.',
+    corteEst:'static slices', cortePg:'PG slices',
+    con:'with ',
+    verR:'Barely changes: the difference between slicings is {d}.',
+    verD:'It changes: from {a} (static) to {b} (PG), a difference of about {c}.',
+    notaA:'With packet A everything has settled: the bounce settles early into a fixed value, and the two slicings give almost identical R: they differ by six millionths.',
+    notaB:'With packet B, at time 800 the bounce was still slowly going down, which is why the difference between slicings (two ten-thousandths) is larger. The paper itself points this out, and that’s why it also studies the limit at huge times (see section 4), where the two slicings agree better.',
+    filaR:'R (bounce at the wall)', filaD:'Dx (spin alignment)', filaC:'Cx (coherence)', filaS:'|s| (length of the little arrow)',
+    tablaCap:'Packet {p}, initial moment. R is measured at the fixed wall; the others come from the Bloch vector (Sec. III E of the paper).',
+    trTexto:'With packet {p}, the careless copy gives an R about {n} times larger, and the copied wave doesn’t even keep its total amount: instead of 1 it has only 0.76 of probability. This isn’t new physics: it’s a comparison error. The paper says its biggest discrepancies came from errors of this kind and not from the physics.',
+    desliz:'moment {n} percent, {donde}',
+    fuera:'packet outside the horizon', borde:'packet at the edge of the horizon', dentro:'packet inside the black hole',
+    reproducir:'▶ Play', pausa:'❚❚ Pause',
+    trampaVer:'See what happens if I copy carelessly', trampaOcultar:'Hide'
+  }
+};
+/* Idioma actual (el <head> ya lo decidió antes de pintar). */
+function idioma(){ return document.documentElement.lang === 'en' ? 'en' : 'es'; }
+/* Texto de una clave, con sustituciones {nombre} opcionales. */
+function tr_(clave, vals){
+  var s = T[idioma()][clave];
+  if (vals) for (var k in vals) s = s.split('{' + k + '}').join(vals[k]);
+  return s;
+}
 /* ===========================================================================
    JAVASCRIPT
    Todo el comportamiento de la página vive en esta función autoejecutable para
@@ -863,20 +1002,20 @@ function dibujar(){
   cx.strokeStyle = 'rgba(165,150,240,0.35)'; cx.lineWidth = 1;
   cx.strokeRect(g.px + 0.5, g.py + 0.5, g.pw, g.ph);
   cx.fillStyle = '#d8c9ff'; cx.textAlign = 'left';
-  cx.fillText('horizonte', X(2) + 5, g.py + g.f*1.15);
+  cx.fillText(tr_('dHorizonte'), X(2) + 5, g.py + g.f*1.15);
   cx.fillStyle = '#c9c5de';
-  cx.fillText('interior', X(0) + 6, g.py + g.f*1.15 + g.f*1.3);
+  cx.fillText(tr_('dInterior'), X(0) + 6, g.py + g.f*1.15 + g.f*1.3);
   cx.fillStyle = '#ff9ec4';
-  cx.fillText('pared', X(R_PARED) + 5, g.py + g.f*2.6 + g.f*1.3);
+  cx.fillText(tr_('dPared'), X(R_PARED) + 5, g.py + g.f*2.6 + g.f*1.3);
   cx.fillStyle = '#c9c5de'; cx.textAlign = 'center';
-  cx.fillText('distancia al centro →', g.px + g.pw/2, g.py + g.ph + g.f*1.5);
+  cx.fillText(tr_('dDistancia'), g.px + g.pw/2, g.py + g.ph + g.f*1.5);
   cx.save(); cx.translate(g.f*0.95, g.py + g.ph/2); cx.rotate(-Math.PI/2);
-  cx.fillText('tiempo →', 0, 0); cx.restore();
+  cx.fillText(tr_('dTiempo'), 0, 0); cx.restore();
 
   /* --- Franja inferior: así se ve UNA sola rebanada (línea de posiciones) --- */
   var fy = g.py + g.ph + g.f*2.3 + 8, fh = g.franja - 6;
   cx.fillStyle = '#c9c5de'; cx.textAlign = 'left';
-  cx.fillText('la rebanada elegida, vista de lado:', g.px, fy + g.f*0.2);
+  cx.fillText(tr_('dFranja'), g.px, fy + g.f*0.2);
   var ly = fy + fh*0.62;                     /* altura de la línea */
   cx.strokeStyle = 'rgba(150,140,210,0.7)'; cx.lineWidth = 2;
   cx.beginPath(); cx.moveTo(X(0), ly); cx.lineTo(X(R_MAX), ly); cx.stroke();
@@ -941,14 +1080,14 @@ function actualizarRelato(){
   var t;
   if (estado.corte === 'est'){
     t = zona === 'fuera'
-      ? 'Con cortes estáticos, en este «ahora» el paquete sigue lejos del horizonte y se acerca.'
-      : 'Con cortes estáticos, el paquete se pega al horizonte y la rebanada nunca lo cruza. Sigue «sin entrar» por mucho que avance el tiempo.';
+      ? tr_('relatoEstFuera')
+      : tr_('relatoEstDentro');
   } else {
     t = zona === 'fuera'
-      ? 'Con cortes en caída libre, en este «ahora» el paquete sigue fuera, acercándose.'
+      ? tr_('relatoPgFuera')
       : (zona === 'borde'
-          ? 'Con cortes en caída libre, el paquete llega al horizonte sin que la rebanada tenga ningún problema.'
-          : 'Con cortes en caída libre, la rebanada atraviesa el horizonte y el paquete ya está adentro, rumbo al centro.');
+          ? tr_('relatoPgBorde')
+          : tr_('relatoPgDentro'));
   }
   $('relato2').textContent = t;
 }
@@ -1035,28 +1174,28 @@ function animarAgujas(dt){
 /* Textos de los medidores, la tabla y la trampa (no dependen de la animación). */
 function actualizarTextos(){
   var P = DATOS[estado.paquete];
-  var nombreCorte = estado.corte === 'est' ? 'cortes estáticos' : 'cortes PG';
+  var nombreCorte = estado.corte === 'est' ? tr_('corteEst') : tr_('cortePg');
   var d7 = function(x){ return fmt(x, 7); };
   $('vR').textContent = 'R = ' + d7(P.R[estado.corte]);
-  $('vRsub').textContent = 'con ' + nombreCorte;
-  $('verR').textContent = 'Casi no cambia: la diferencia entre cortes es de ' + notacion(P.dR) + '.';
+  $('vRsub').textContent = tr_('con') + nombreCorte;
+  $('verR').textContent = tr_('verR', {d: notacion(P.dR)});
   $('vD').textContent = 'Dx = ' + fmt(P.Dx[estado.corte], 3);
-  $('vDsub').textContent = 'con ' + nombreCorte;
+  $('vDsub').textContent = tr_('con') + nombreCorte;
   var cambio = P.Dx.est - P.Dx.pg;
-  $('verD').textContent = 'Cambia: pasa de ' + fmt(P.Dx.est,3) + ' (estáticos) a ' + fmt(P.Dx.pg,3) + ' (PG), unos ' + fmt(Math.abs(cambio),3) + ' de diferencia.';
-  $('notaR').textContent = P.notaR;
+  $('verD').textContent = tr_('verD', {a: fmt(P.Dx.est,3), b: fmt(P.Dx.pg,3), c: fmt(Math.abs(cambio),3)});
+  $('notaR').textContent = tr_(estado.paquete === 'A' ? 'notaA' : 'notaB');   /* nota propia de cada paquete, en el idioma actual */
 
   /* Tabla de datos, con lo mismo que muestran los medidores. */
   var filas = [
-    ['R (rebote en la pared)', d7(P.R.est), d7(P.R.pg)],
-    ['Dx (alineamiento del espín)', fmt(P.Dx.est,4), fmt(P.Dx.pg,4)],
-    ['Cx (coherencia)', fmt(P.Cx.est,4), fmt(P.Cx.pg,4)],
-    ['|s| (largo de la flechita)', fmt(P.s.est,4), fmt(P.s.pg,4)]
+    [tr_('filaR'), d7(P.R.est), d7(P.R.pg)],
+    [tr_('filaD'), fmt(P.Dx.est,4), fmt(P.Dx.pg,4)],
+    [tr_('filaC'), fmt(P.Cx.est,4), fmt(P.Cx.pg,4)],
+    [tr_('filaS'), fmt(P.s.est,4), fmt(P.s.pg,4)]
   ];
   $('tablaCuerpo').innerHTML = filas.map(function(f){
     return '<tr><th scope="row" style="font-weight:400">' + f[0] + '</th><td>' + f[1] + '</td><td>' + f[2] + '</td></tr>';
   }).join('');
-  $('tablaCap').textContent = 'Paquete ' + P.nombre + ', instante inicial. R se mide en la pared fija; las demás son del vector de Bloch (Sec. III E del trabajo).';
+  $('tablaCap').textContent = tr_('tablaCap', {p: P.nombre});
 
   /* La trampa. */
   $('trBien').textContent = fmt(P.R.est, 4);
@@ -1064,7 +1203,7 @@ function actualizarTextos(){
   $('bBien').style.width = (100*P.R.est/0.3) + '%';
   $('bMal').style.width = (100*P.copiaR/0.3) + '%';
   var veces = P.copiaR/P.R.est;
-  $('trTexto').textContent = 'Con el paquete ' + P.nombre + ', la copia descuidada da un R unas ' + Math.round(veces) + ' veces mayor, y además la onda copiada ni siquiera conserva su cantidad total: en lugar de 1 tiene solo 0.76 de probabilidad. No es física nueva: es un error de comparación. El trabajo dice que sus mayores discrepancias vinieron de errores de este tipo y no de la física.';
+  $('trTexto').textContent = tr_('trTexto', {p: P.nombre, n: Math.round(veces)});
 }
 /* Escribe un número pequeño como "5.94 × 10⁻⁶" (sin librerías). */
 function notacion(x){
@@ -1103,8 +1242,8 @@ function elegirCorte(c){
 var desliz = $('tiempo');
 function textoMomento(){
   var rp = posPaquete(estado.u, estado.aTarget);
-  var donde = rp > 2.05 ? 'paquete fuera del horizonte' : (rp > 2 ? 'paquete en el borde del horizonte' : 'paquete dentro del agujero negro');
-  desliz.setAttribute('aria-valuetext', 'momento ' + Math.round(estado.u*100) + ' por ciento, ' + donde);
+  var donde = rp > 2.05 ? tr_('fuera') : (rp > 2 ? tr_('borde') : tr_('dentro'));
+  desliz.setAttribute('aria-valuetext', tr_('desliz', {n: Math.round(estado.u*100), donde: donde}));
 }
 desliz.addEventListener('input', function(){
   estado.u = desliz.value/1000;
@@ -1113,12 +1252,12 @@ desliz.addEventListener('input', function(){
 
 /* Botón de reproducir / pausa. */
 var btnPlay = $('btnPlay');
-function detener(){ estado.jugando = false; btnPlay.setAttribute('aria-pressed','false'); btnPlay.textContent = '▶ Reproducir'; }
+function detener(){ estado.jugando = false; btnPlay.setAttribute('aria-pressed','false'); btnPlay.textContent = tr_('reproducir'); }
 btnPlay.addEventListener('click', function(){
   if (estado.jugando){ detener(); return; }
   estado.jugando = true; estado.pausaFinal = 0;
   if (estado.u >= 0.999) estado.u = 0;
-  btnPlay.setAttribute('aria-pressed','true'); btnPlay.textContent = '❚❚ Pausa';
+  btnPlay.setAttribute('aria-pressed','true'); btnPlay.textContent = tr_('pausa');
   pedirDibujo();
 });
 
@@ -1128,12 +1267,26 @@ btnT.addEventListener('click', function(){
   var abre = btnT.getAttribute('aria-expanded') !== 'true';
   btnT.setAttribute('aria-expanded', abre ? 'true' : 'false');
   $('panelTrampa').hidden = !abre;
-  btnT.textContent = abre ? 'Ocultar' : 'Ver qué pasa si copio sin cuidado';
+  btnT.textContent = abre ? tr_('trampaOcultar') : tr_('trampaVer');
 });
 
 /* Redibujar si cambia el tamaño de la ventana o gira el teléfono. */
 window.addEventListener('resize', ajustarLienzo);
 if (window.ResizeObserver) new ResizeObserver(function(){ ajustarLienzo(); }).observe(cv.parentElement);
+
+/* Cambio de idioma (botón ES/EN u otra pestaña): los textos del HTML los alterna el
+   CSS, pero los que escribe este script hay que volver a escribirlos, y el diagrama
+   hay que redibujarlo para que sus etiquetas del canvas cambien de idioma. */
+document.addEventListener('idioma:cambio', function(){
+  relatoPrev = '';                 /* obliga a recalcular el relato en vivo */
+  actualizarTextos();
+  actualizarRelato();
+  textoMomento();
+  /* Botones cuyo texto depende de su estado (reproduciendo o no, panel abierto o no). */
+  btnPlay.textContent = estado.jugando ? tr_('pausa') : tr_('reproducir');
+  btnT.textContent = btnT.getAttribute('aria-expanded') === 'true' ? tr_('trampaOcultar') : tr_('trampaVer');
+  pedirDibujo();
+});
 
 /* Arranque: valores iniciales de las agujas sin animación y primer dibujo. */
 (function(){
@@ -1411,6 +1564,88 @@ if (hc){
     anchoPrev = window.innerWidth; preparar(); fotogramaBH(tSim || 2.0);
   });
 }
+})();
+</script>
+
+<script>
+/* ===========================================================================
+   BILINGÜE ES/EN · lógica del botón y de los atributos
+   Los textos visibles ya están duplicados en el HTML y el CSS los alterna según
+   <html lang> (fijado en el <head>). Aquí se hace lo que el CSS no puede:
+     - cambiar atributos: alt, aria-label, <title> y meta description, que no
+       son contenido visible y por eso llevan data-es / data-en;
+     - marcar qué botón ES/EN está activo;
+     - recordar la elección en localStorage y reflejarla en la URL (?lang=),
+       para que el enlace que se copie abra en ese idioma;
+     - avisar a la página (evento "idioma:cambio") para que redibuje los textos
+       que se pintan en canvas o se escriben desde JavaScript.
+=========================================================================== */
+(function(){
+'use strict';
+var CLAVE = 'effy-idioma';
+var raiz = document.documentElement;
+
+/* Metadatos de la página en cada idioma. */
+var META = window.__META_IDIOMA || {};
+
+function idiomaActual(){ return raiz.lang === 'en' ? 'en' : 'es'; }
+
+/* Aplica un idioma a todo lo que no controla el CSS. */
+function aplicar(idioma, guardar){
+  raiz.lang = idioma;
+  raiz.setAttribute('data-idioma', idioma);
+
+  /* Atributos traducibles: <img alt>, aria-label, <title>/<desc> de SVG... */
+  var nodos = document.querySelectorAll('[data-es][data-en]');
+  for (var i = 0; i < nodos.length; i++){
+    var n = nodos[i], texto = n.getAttribute('data-' + idioma);
+    var attr = n.getAttribute('data-attr') || 'aria-label';
+    /* data-attr="text": el contenido del elemento es el texto (p. ej. <title> y <desc> de un SVG). */
+    if (attr === 'text') n.textContent = texto; else n.setAttribute(attr, texto);
+  }
+
+  /* Título de la pestaña y descripción para buscadores. */
+  if (META[idioma]){
+    document.title = META[idioma].title;
+    var md = document.querySelector('meta[name="description"]');
+    if (md) md.setAttribute('content', META[idioma].description);
+  }
+
+  /* Botón: el idioma activo queda "presionado" para lectores de pantalla. */
+  var botones = document.querySelectorAll('.idioma button[data-idioma]');
+  for (var j = 0; j < botones.length; j++){
+    botones[j].setAttribute('aria-pressed', botones[j].getAttribute('data-idioma') === idioma ? 'true' : 'false');
+  }
+
+  if (guardar){
+    try { localStorage.setItem(CLAVE, idioma); } catch(e){}
+    /* Refleja el idioma en la URL sin recargar ni añadir entradas al historial. */
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set('lang', idioma);
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch(e){}
+  }
+
+  /* Las partes dibujadas por JavaScript (canvas, medidores, tabla) se enteran aquí. */
+  document.dispatchEvent(new CustomEvent('idioma:cambio', {detail:{idioma:idioma}}));
+}
+
+/* Clic en ES o EN. */
+document.querySelectorAll('.idioma button[data-idioma]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var idioma = b.getAttribute('data-idioma');
+    if (idioma !== idiomaActual()) aplicar(idioma, true);
+  });
+});
+
+/* Al cargar: sincroniza atributos y botón con el idioma que decidió el <head>. */
+aplicar(idiomaActual(), false);
+
+/* Otras pestañas de la misma página: si allí se cambia el idioma, aquí también. */
+window.addEventListener('storage', function(e){
+  if (e.key === CLAVE && (e.newValue === 'en' || e.newValue === 'es') && e.newValue !== idiomaActual()) aplicar(e.newValue, false);
+});
 })();
 </script>
 </body>
