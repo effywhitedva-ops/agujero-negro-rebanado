@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  UN AGUJERO NEGRO, REBANADO DE DOS MANERAS
+  Explicación interactiva, sin fórmulas, del trabajo "Paper B" de Effy Viridis
+  (foliaciones de Schwarzschild).
+
+  Archivo único: HTML + CSS + JavaScript puro. Sin librerías, sin CDN, sin
+  rastreadores, sin peticiones de red. Funciona sin conexión y en el teléfono.
+
+  Cómo está organizado este archivo:
+    1. <head>      : metadatos y todo el CSS (cada bloque explica qué estiliza).
+    2. <body>      : las cinco secciones de contenido en español.
+    3. <script>    : datos del paper, geometría del diagrama, dibujo en canvas,
+                     medidores y control de la interfaz. Todo comentado.
+
+  Fuente de todos los hechos y números: el preprint (PDF de 10 páginas, fechado
+  28 de noviembre de 2026) y el paquete de datos de Zenodo (CSV/JSON de
+  tests_13_3/reports). Los números del código llevan junto a ellos la sección
+  o tabla del preprint de donde salen.
+  ============================================================================
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- Ajuste para teléfonos: ancho real de pantalla, sin zoom forzado. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un agujero negro, rebanado de dos maneras</title>
+<meta name="description" content="Explicación interactiva y sin fórmulas de un trabajo de física: qué se mantiene y qué cambia cuando se cambia la forma de rebanar el espacio-tiempo alrededor de un agujero negro.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#03040b">
+
+<style>
+/* ---------------------------------------------------------------------------
+   PALETA (inspirada en fotografía astronómica real e imágenes de agujeros negros)
+   Todos los colores de la página salen de estas variables, para que cambiar el
+   aspecto sea tocar un solo lugar.
+     - Vacío y nebulosa: casi negro con azules y violetas profundos.
+     - Disco de acreción: oro y naranja cálido (resaltes y medidor de R).
+     - Cian: lo que es invariante / los cortes en caída libre.
+     - Violeta suave: horizonte e interior del agujero negro.
+     - Texto: blanco cálido, como la luz de una estrella.
+   Contraste verificado (WCAG AA, mínimo 4.5:1 en texto): el texto principal
+   #f4efe8 y el secundario #c9c5de sobre el fondo #070817 superan 11:1.
+--------------------------------------------------------------------------- */
+:root{
+  --vacio:#03040b;          /* negro del espacio profundo */
+  --fondo:#070817;          /* fondo base de página */
+  --nebulosa-v:#2b1d63;     /* violeta de nebulosa */
+  --nebulosa-a:#14316e;     /* azul de nebulosa */
+  --panel:rgba(20,20,52,.58);   /* paneles de vidrio */
+  --panel2:rgba(26,24,66,.55);  /* paneles anidados / botones */
+  --borde:rgba(165,150,240,.30);/* borde suave de los vidrios */
+  --texto:#f4efe8;          /* texto principal: blanco cálido */
+  --suave:#c9c5de;          /* texto secundario (legible) */
+  --ambar:#ffc15e;          /* oro del disco: cortes estáticos y resaltes */
+  --naranja:#ff8a3d;        /* naranja del disco */
+  --brasa:#ff5a2a;          /* borde rojizo del disco */
+  --turquesa:#5fe3e0;       /* cian: cortes en caída libre / lo invariante */
+  --violeta:#b69cff;        /* violeta suave: horizonte e interior */
+  --violeta-t:#d8c9ff;      /* violeta claro para texto */
+  --rosa:#ff9ec4;           /* nebulosa rosada: pared de medición y advertencias */
+  --radio:18px;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","Noto Serif",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+
+/* Reinicio mínimo y tamaño de letra base cómodo para leer en el celular. */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;background:var(--vacio)}
+body{
+  margin:0;color:var(--texto);position:relative;
+  font:18px/1.68 var(--sans);
+  background:transparent;   /* el cielo vive en .cielo, fijo detrás de todo */
+}
+
+/* ---------------------------------------------------------------------------
+   CIELO: capa fija detrás del contenido.
+   Gradientes de nebulosa (baratos: se pintan una sola vez) y, encima, tres
+   canvas de estrellas que se dibujan una sola vez y solo se desplazan con
+   transform (lo hace la tarjeta gráfica, no la CPU).
+--------------------------------------------------------------------------- */
+.cielo{
+  position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:
+    radial-gradient(900px 620px at 12% 8%,rgba(98,58,200,.32),transparent 62%),
+    radial-gradient(800px 600px at 92% 28%,rgba(28,92,214,.24),transparent 60%),
+    radial-gradient(900px 700px at 28% 92%,rgba(190,58,150,.15),transparent 62%),
+    radial-gradient(700px 500px at 80% 85%,rgba(255,138,61,.07),transparent 65%),
+    linear-gradient(180deg,#05061a 0%,#03040b 100%);
+}
+.cielo canvas{position:absolute;left:0;top:0;will-change:transform}
+/* Titileo muy lento solo en las capas cercanas (opacidad: no repinta nada). */
+.cielo .tit1{animation:titilar 6s ease-in-out infinite alternate}
+.cielo .tit2{animation:titilar 9s ease-in-out -3s infinite alternate}
+@keyframes titilar{from{opacity:.62}to{opacity:1}}
+
+/* Quien prefiere menos movimiento: estrellas quietas, sin titileo ni paralaje
+   (el paralaje además se desactiva en el JavaScript). */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important}
+  .cielo .tit1,.cielo .tit2{animation:none}
+}
+
+/* Enlace para saltar directo al contenido (útil con teclado y lector de pantalla). */
+.saltar{position:absolute;left:-999px;top:0;background:var(--ambar);color:#000;padding:.6rem 1rem;z-index:10}
+.saltar:focus{left:8px;top:8px}
+
+/* Contenedor central: ancho cómodo de lectura. */
+.envoltura{max-width:960px;margin:0 auto;padding:0 20px}
+
+/* Foco visible para quien navega con teclado: contorno grueso y claro. */
+a:focus-visible,button:focus-visible,input:focus-visible+label,
+input[type=range]:focus-visible,summary:focus-visible{
+  outline:3px solid #fff;outline-offset:3px;border-radius:8px
+}
+
+a{color:#7ff0ee;text-underline-offset:3px}
+a:hover{color:#fff}
+
+/* ---------------------------------------------------------------------------
+   PORTADA (hero): un agujero negro dibujado en canvas ocupa el fondo y el
+   título va encima. En móvil el agujero queda arriba y el texto abajo; en
+   escritorio el texto va a la izquierda y el agujero a la derecha.
+--------------------------------------------------------------------------- */
+header.portada{
+  position:relative;overflow:hidden;
+  min-height:680px;display:flex;align-items:flex-end;
+  padding:0 0 34px;
+  /* resplandor cálido-violeta centrado donde dibuja el agujero (JS fija --bhx/--bhy) */
+  background:
+    radial-gradient(circle at var(--bhx,50%) var(--bhy,34%),rgba(255,138,61,.20) 0,rgba(140,80,230,.16) 20%,transparent 52%);
+}
+#heroBH{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0}
+/* Velo oscuro bajo el texto para que se lea sobre el disco brillante. */
+header.portada::after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(3,4,11,0) 38%,rgba(3,4,11,.78) 66%,rgba(3,4,11,.92) 100%);
+}
+header.portada .envoltura{position:relative;z-index:2;width:100%}
+@media(min-width:820px){
+  header.portada{min-height:640px;align-items:center;padding:60px 0}
+  header.portada::after{background:linear-gradient(90deg,rgba(3,4,11,.88) 0%,rgba(3,4,11,.6) 34%,rgba(3,4,11,0) 62%)}
+  header.portada .portada-texto{max-width:34rem}
+}
+.etiqueta{
+  display:inline-block;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--ambar);border:1px solid rgba(255,193,94,.55);border-radius:999px;padding:.25rem .95rem;margin-bottom:18px;
+  background:rgba(255,193,94,.07)
+}
+h1{
+  font:400 clamp(2.15rem,7.6vw,3.7rem)/1.06 var(--serif);letter-spacing:-.01em;margin:.1em 0 .4em;
+  text-shadow:0 2px 24px rgba(0,0,0,.9),0 0 40px rgba(255,150,60,.18)
+}
+.bajada{font-size:1.1rem;color:#dcd8ec;max-width:38rem;margin:0;text-shadow:0 1px 14px rgba(0,0,0,.95)}
+
+/* ---------------------------------------------------------------------------
+   SECCIONES
+   El separador es una «órbita»: una línea fina que se desvanece en los
+   extremos, con una estrella pequeña en el centro.
+--------------------------------------------------------------------------- */
+section{padding:56px 0 40px;position:relative}
+section::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(182,156,255,.55) 20%,rgba(255,193,94,.65) 50%,rgba(182,156,255,.55) 80%,transparent)
+}
+section::after{
+  content:"";position:absolute;top:-4px;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0,#ffd9a0 35%,rgba(255,170,80,0) 72%);
+  box-shadow:0 0 14px 3px rgba(255,170,80,.45)
+}
+h2{font:400 clamp(1.6rem,5.2vw,2.35rem)/1.15 var(--serif);margin:0 0 .75em;letter-spacing:-.005em}
+/* El número de sección: un pequeño planeta en órbita (círculo con aro). */
+.num{
+  display:inline-flex;align-items:center;justify-content:center;width:1.55em;height:1.55em;margin-right:.55em;
+  border-radius:50%;font:600 .62em var(--sans);color:var(--ambar);font-variant-numeric:tabular-nums;vertical-align:.28em;
+  border:1px solid rgba(255,193,94,.6);background:radial-gradient(circle at 35% 30%,rgba(255,193,94,.28),rgba(255,138,61,.05));
+  box-shadow:0 0 14px rgba(255,160,70,.35)
+}
+h3{font:600 1.12rem var(--sans);margin:1.5em 0 .4em;color:#fff3df;letter-spacing:.01em}
+p{margin:.75em 0}
+.texto{max-width:41rem}
+
+/* Nota de "simplificación": recuadro discreto pero siempre visible. */
+.simpl{
+  border-left:3px solid var(--rosa);background:linear-gradient(90deg,rgba(255,158,196,.12),rgba(255,158,196,.03));
+  border-radius:0 12px 12px 0;padding:.75rem 1.1rem;margin:1.2rem 0;font-size:.95rem;color:#f8e8ef;max-width:46rem
+}
+.simpl strong{color:var(--rosa)}
+
+/* Tarjeta de vidrio: translúcida, con desenfoque suave del cielo detrás, borde
+   fino y un brillo en el borde superior. El respaldo sin backdrop-filter sigue
+   siendo legible porque el fondo ya es oscuro. */
+.tarjeta{
+  background:linear-gradient(150deg,rgba(40,34,92,.62),rgba(14,16,42,.64));
+  border:1px solid var(--borde);border-radius:var(--radio);padding:18px;
+  -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+  box-shadow:0 14px 44px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08)
+}
+
+/* ----- Controles: botones segmentados hechos con radios nativos -----
+   Los <input type=radio> se ocultan visualmente pero siguen siendo
+   operables con teclado (flechas) y anunciados por lectores de pantalla. */
+fieldset{border:0;margin:0 0 12px;padding:0}
+legend{font-weight:700;margin-bottom:8px;padding:0}
+.segmentado{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:620px){.segmentado{grid-template-columns:1fr 1fr}}
+.segmentado input{position:absolute;opacity:0;width:1px;height:1px}
+.segmentado label{
+  display:block;min-height:48px;padding:.7rem 1rem;border:1.5px solid var(--borde);
+  border-radius:14px;background:var(--panel2);cursor:pointer;font-size:.97rem;line-height:1.35;
+  transition:border-color .25s,box-shadow .25s,background .25s
+}
+.segmentado label small{display:block;color:var(--suave);font-size:.85rem;margin-top:2px}
+.segmentado input:checked+label.est{border-color:var(--ambar);background:linear-gradient(135deg,rgba(255,193,94,.18),rgba(255,138,61,.05));box-shadow:0 0 22px rgba(255,170,70,.25)}
+.segmentado input:checked+label.pg{border-color:var(--turquesa);background:linear-gradient(135deg,rgba(95,227,224,.17),rgba(60,120,220,.05));box-shadow:0 0 22px rgba(95,227,224,.22)}
+.segmentado input:checked+label.pq{border-color:var(--violeta-t);background:linear-gradient(135deg,rgba(182,156,255,.2),rgba(120,80,220,.06));box-shadow:0 0 22px rgba(182,156,255,.25)}
+
+/* Botones normales (reproducir, trampa...). Altura mínima táctil de 48 px. */
+button{
+  font:inherit;color:var(--texto);background:var(--panel2);border:1.5px solid var(--borde);
+  border-radius:14px;min-height:48px;padding:.5rem 1.1rem;cursor:pointer;transition:border-color .25s,box-shadow .25s
+}
+button:hover{border-color:#fff;box-shadow:0 0 18px rgba(255,255,255,.18)}
+button[aria-pressed=true],button[aria-expanded=true]{border-color:var(--rosa);box-shadow:0 0 18px rgba(255,158,196,.25)}
+
+/* Fila de controles de tiempo (botón + deslizador). */
+.fila-tiempo{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px}
+.fila-tiempo label{white-space:nowrap}
+.fila-tiempo button{white-space:nowrap}
+/* En pantallas angostas el deslizador ocupa su propia fila para que sea cómodo de arrastrar. */
+.fila-tiempo input[type=range]{flex:1 1 100%}
+@media(min-width:620px){.fila-tiempo input[type=range]{flex:1 1 200px}}
+input[type=range]{min-height:44px;accent-color:var(--ambar);background:transparent}
+
+/* ----- Lienzo del diagrama ----- */
+.lienzo{margin:14px 0 4px;background:radial-gradient(120% 90% at 30% 20%,rgba(30,24,72,.6),rgba(3,4,12,.82));border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden}
+canvas{display:block;width:100%;height:auto;touch-action:pan-y}
+
+/* Texto en vivo que describe lo que se ve (accesibilidad + claridad). */
+.relato{min-height:3.4em;background:rgba(10,10,32,.55);border:1px solid var(--borde);border-radius:14px;padding:.75rem 1.05rem;margin:10px 0}
+
+/* Leyenda con muestras de color. */
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.9rem;color:var(--suave);margin:.5rem 0}
+.leyenda i{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+
+/* ----- Medidores ----- */
+.medidores{display:grid;grid-template-columns:1fr;gap:14px;margin:14px 0}
+@media(min-width:700px){.medidores{grid-template-columns:1fr 1fr}}
+.medidor h3{margin-top:0}
+.medidor svg{width:100%;max-width:340px;display:block;margin:0 auto;overflow:visible}
+.valor{font:600 1.6rem var(--serif);font-variant-numeric:tabular-nums;text-align:center}
+.valor small{display:block;font:400 .85rem var(--sans);color:var(--suave)}
+.veredicto{text-align:center;margin-top:6px;font-weight:700}
+.veredicto.fijo{color:var(--turquesa)}
+.veredicto.cambia{color:var(--ambar)}
+
+/* Tabla de datos (alternativa legible a los medidores). */
+.tabla{width:100%;border-collapse:collapse;font-size:.95rem;font-variant-numeric:tabular-nums}
+.tabla th,.tabla td{padding:.55rem .6rem;border-bottom:1px solid rgba(165,150,240,.2);text-align:right}
+.tabla th:first-child,.tabla td:first-child{text-align:left}
+.tabla caption{text-align:left;color:var(--suave);padding-bottom:.4rem}
+.envoltura-tabla{overflow-x:auto}
+
+/* Barras de "la trampa". */
+.barra{margin:.6rem 0}
+.barra .pista{height:22px;background:rgba(255,255,255,.07);border-radius:11px;overflow:hidden}
+.barra .relleno{height:100%;min-width:3px;border-radius:11px;transition:width .6s}
+.barra b{font-variant-numeric:tabular-nums}
+
+/* ----- Pie ----- */
+details{margin:.8rem 0}
+summary{cursor:pointer;font-weight:700;padding:.4rem 0}
+footer{padding:44px 0 70px;color:var(--suave);font-size:.9rem;position:relative}
+footer::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(182,156,255,.5) 30%,rgba(255,193,94,.5) 50%,rgba(182,156,255,.5) 70%,transparent)
+}
+ul.enlaces{padding-left:1.1rem}
+ul.enlaces li{margin:.5rem 0}
+.doi{font-variant-numeric:tabular-nums;word-break:break-all}
+</style>
+</head>
+
+<body>
+<!-- Cielo estrellado fijo (decorativo): las capas de estrellas las crea el script de ambiente al final. -->
+<div class="cielo" id="cielo" aria-hidden="true"></div>
+
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<!-- Aviso para quien tenga JavaScript apagado: el texto se lee igual, solo faltan los dibujos. -->
+<noscript><p style="background:#fff;color:#000;padding:12px;margin:0">Esta página usa JavaScript para los dibujos y medidores interactivos. El texto se puede leer igual, pero los diagramas no aparecerán.</p></noscript>
+
+<header class="portada">
+  <!-- Agujero negro dibujado en canvas (decorativo; el script de ambiente lo calcula). -->
+  <canvas id="heroBH" aria-hidden="true"></canvas>
+  <div class="envoltura"><div class="portada-texto">
+    <span class="etiqueta">Explicación sin fórmulas</span>
+    <h1>Un agujero negro, rebanado de dos maneras</h1>
+    <p class="bajada">Qué cambia y qué no cambia cuando cambias la forma de mirar una misma historia. Un trabajo de física sobre una partícula que se acerca a un agujero negro, contado para que lo siga cualquiera con curiosidad.</p>
+  </div></div>
+</header>
+
+<main id="contenido">
+<div class="envoltura">
+
+<!-- =========================================================================
+     SECCIÓN 1 · Qué es un agujero negro, en un minuto
+========================================================================= -->
+<section aria-labelledby="s1">
+  <h2 id="s1"><span class="num">1</span>Un agujero negro, en un minuto</h2>
+  <div class="texto">
+    <p>Un agujero negro es un lugar donde la gravedad es tan fuerte que, pasada cierta frontera, nada puede volver. Ni la luz. A esa frontera se le llama <strong>horizonte</strong>.</p>
+    <p>Lo raro es lo poco raro que es el horizonte visto de cerca: no hay una pared ni un golpe. Quien lo cruza en caída libre no nota nada especial en ese instante. Simplemente ya no tiene camino de regreso, y todo lo que hay adentro se desliza hacia el centro.</p>
+    <p>El agujero negro de este trabajo es el más sencillo que existe: redondo, sin girar y sin carga eléctrica (se le llama <em>de Schwarzschild</em>). Lo que se le lanza no es una piedra sino una onda de materia, un «paquete» que se comporta como una partícula con masa del tipo del electrón.</p>
+    <p>Al llegar, una parte del paquete cae y otra rebota y se aleja. La pregunta de todo el trabajo cabe en una línea: ¿qué parte de esa historia es del universo y qué parte es de cómo decidimos describirla?</p>
+  </div>
+
+  <!-- Dibujo estático (SVG) de las dos suertes del paquete. Tiene título y
+       descripción para lectores de pantalla. -->
+  <figure style="margin:18px 0">
+    <svg viewBox="0 0 640 230" role="img" aria-labelledby="f1t f1d" style="width:100%;max-width:640px;display:block;background:radial-gradient(120% 100% at 25% 50%,rgba(40,28,92,.65),rgba(3,4,12,.85));border:1px solid var(--borde);border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.38)">
+      <title id="f1t">Un paquete de materia llega a un agujero negro</title>
+      <desc id="f1d">A la izquierda hay un círculo negro con borde discontinuo, que es el horizonte. Desde la derecha llega una flecha gruesa, el paquete. Se divide en dos: una flecha que entra al círculo y es casi todo el paquete, y una flecha fina que rebota hacia la derecha.</desc>
+      <!-- Definiciones de gradiente y brillo para esta figura: halo violeta del agujero y resplandor suave en las líneas. -->
+      <defs>
+        <radialGradient id="f1halo" cx="50%" cy="50%" r="50%"><stop offset="55%" stop-color="#b69cff" stop-opacity="0"/><stop offset="78%" stop-color="#b69cff" stop-opacity=".35"/><stop offset="100%" stop-color="#ffc15e" stop-opacity="0"/></radialGradient>
+        <filter id="f1glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <!-- Halo alrededor del agujero. -->
+      <circle cx="150" cy="115" r="108" fill="url(#f1halo)"/>
+      <!-- Disco oscuro del agujero negro y su horizonte discontinuo (violeta, con brillo). -->
+      <circle cx="150" cy="115" r="70" fill="#000" stroke="#b69cff" stroke-width="2.5" stroke-dasharray="7 6" filter="url(#f1glow)"/>
+      <text x="150" y="119" fill="#c9c5de" font-size="14" text-anchor="middle">interior</text>
+      <text x="150" y="214" fill="#d8c9ff" font-size="15" text-anchor="middle">horizonte: el punto sin regreso</text>
+      <!-- Flecha del paquete entrante. -->
+      <path d="M600 115 H395" stroke="#f4efe8" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <path d="M408 98 L388 115 L408 132" stroke="#f4efe8" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="500" y="92" fill="#f4efe8" font-size="15" text-anchor="middle">el paquete llega</text>
+      <!-- Parte que cae (gruesa) y parte que rebota (fina). -->
+      <path d="M375 120 H232" stroke="#5fe3e0" stroke-width="7" stroke-linecap="round" fill="none" filter="url(#f1glow)"/>
+      <path d="M244 106 L228 120 L244 134" stroke="#5fe3e0" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="305" y="152" fill="#5fe3e0" font-size="14" text-anchor="middle">casi todo cae</text>
+      <path d="M385 100 Q430 40 590 40" stroke="#ff9ec4" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <path d="M576 31 L592 40 L576 49" stroke="#ff9ec4" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="500" y="28" fill="#ff9ec4" font-size="14" text-anchor="middle">una parte rebota: es R</text>
+    </svg>
+    <figcaption class="leyenda" style="margin-top:6px">Dibujo de ideas, no a escala. Más adelante verás las cifras reales.</figcaption>
+  </figure>
+</section>
+
+<!-- =========================================================================
+     SECCIÓN 2 · Cortar el espacio-tiempo como un pan
+========================================================================= -->
+<section aria-labelledby="s2">
+  <h2 id="s2"><span class="num">2</span>Cortar el espacio-tiempo como un pan</h2>
+  <div class="texto">
+    <p>Para contar una historia a lo largo del tiempo hay que decidir qué cosas de lugares distintos cuentan como «el mismo instante». Es como rebanar una hogaza: cada rebanada es un «ahora» que abarca todo el espacio. El espacio-tiempo no viene con rebanadas de fábrica, y se puede cortar de muchas maneras.</p>
+    <p>El trabajo compara dos cortes. Prueba tú: cámbialos y mueve el tiempo.</p>
+  </div>
+
+  <div class="tarjeta">
+    <!-- Selector de corte (radios nativos; operable con flechas del teclado). -->
+    <fieldset>
+      <legend>¿Cómo rebanamos?</legend>
+      <div class="segmentado" id="selCorte2">
+        <input type="radio" name="corte2" id="c2e" value="est" checked>
+        <label class="est" for="c2e">Cortes estáticos <small>Los de alguien que se queda quieto, lejos. En el trabajo: «tortuga».</small></label>
+        <input type="radio" name="corte2" id="c2p" value="pg">
+        <label class="pg" for="c2p">Cortes en caída libre <small>Los de alguien que cae con el paquete. En el trabajo: Painlevé–Gullstrand (PG).</small></label>
+      </div>
+    </fieldset>
+
+    <!-- Lienzo del diagrama: espacio-tiempo con las rebanadas y el paquete. -->
+    <div class="lienzo">
+      <canvas id="diagrama" width="900" height="760"
+        role="img"
+        aria-label="Diagrama del espacio-tiempo alrededor de un agujero negro. El eje horizontal es la distancia al centro y el vertical es el tiempo. A la izquierda de la línea del horizonte está el interior. Las rebanadas son líneas; el paquete es un punto que cae.">
+        Diagrama del espacio-tiempo con rebanadas y un paquete que cae hacia el agujero negro. Necesita JavaScript para verse.
+      </canvas>
+    </div>
+
+    <div class="fila-tiempo">
+      <button id="btnPlay" type="button" aria-pressed="false">▶ Reproducir</button>
+      <label for="tiempo">Momento</label>
+      <input id="tiempo" type="range" min="0" max="1000" value="450" step="1" aria-valuetext="">
+    </div>
+
+    <!-- Descripción en vivo; se reescribe al cambiar de corte o de zona. -->
+    <p class="relato" id="relato2" aria-live="polite"></p>
+
+    <div class="leyenda" aria-hidden="true">
+      <span><i style="border-color:var(--ambar)"></i>rebanadas estáticas</span>
+      <span><i style="border-color:var(--turquesa)"></i>rebanadas en caída libre</span>
+      <span><i style="border-color:var(--rosa);border-top-style:dashed"></i>pared de medición</span>
+    </div>
+  </div>
+
+  <div class="texto">
+    <h3>Cómo leer el dibujo</h3>
+    <p>Hacia la derecha te alejas del agujero negro; hacia arriba pasa el tiempo. La franja oscura de la izquierda es el interior, y la línea que la separa es el horizonte. Los pequeños «V» son conos de luz: muestran hacia dónde puede viajar la luz desde ese punto. Dentro del horizonte los dos lados del cono apuntan hacia el centro, y por eso nada sale.</p>
+    <p>Con los cortes estáticos ocurre algo curioso: las rebanadas se apilan contra el horizonte y ninguna lo cruza. Para ese corte, lo que cae parece frenarse y pegarse al borde sin entrar nunca. Con los cortes en caída libre las rebanadas atraviesan el horizonte sin problema y el paquete entra con ellas. Es la misma historia y el mismo agujero negro. Cambia solo el modo de repartir los «ahoras».</p>
+    <p>Fíjate también en la línea rosa discontinua: es una «pared» a distancia fija del centro, muy cerca del horizonte. Como no se mueve cuando cambias las rebanadas, lo que se cuente al cruzarla tampoco debería depender de ellas. Esa es la clave de la sección siguiente.</p>
+  </div>
+
+  <p class="simpl"><strong>Simplificación.</strong> Las curvas de las rebanadas salen de las fórmulas reales de los dos cortes para este agujero negro. Pero el paquete, que en el cálculo es una onda con masa, aquí es un punto que sigue la trayectoria de un rayo de luz que cae, solo para ilustrar. Las posiciones y las escalas son de dibujo. La pared está dibujada un poco más separada del horizonte que en el cálculo, para que se distinga. Y las formas intermedias que ves mientras un corte se transforma en el otro son solo animación: el trabajo compara esos dos cortes, no una familia continua entre ellos.</p>
+</section>
+
+<!-- =========================================================================
+     SECCIÓN 3 · Qué se mantiene y qué cambia
+========================================================================= -->
+<section aria-labelledby="s3">
+  <h2 id="s3"><span class="num">3</span>Qué se mantiene y qué cambia</h2>
+  <div class="texto">
+    <p>Ahora los dos medidores. Los números son los del trabajo, calculados con el paquete que se lanza al agujero negro, y no son una ilustración. Puedes elegir entre los dos paquetes que usa el estudio.</p>
+  </div>
+
+  <div class="tarjeta">
+    <fieldset>
+      <legend>¿Cómo rebanamos?</legend>
+      <div class="segmentado" id="selCorte3">
+        <input type="radio" name="corte3" id="c3e" value="est" checked>
+        <label class="est" for="c3e">Cortes estáticos</label>
+        <input type="radio" name="corte3" id="c3p" value="pg">
+        <label class="pg" for="c3p">Cortes en caída libre (PG)</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>¿Qué paquete lanzamos?</legend>
+      <div class="segmentado" id="selPaquete">
+        <input type="radio" name="paq" id="pqA" value="A" checked>
+        <label class="pq" for="pqA">Paquete A <small>El principal del trabajo (masa 1.2). Casi todo cae.</small></label>
+        <input type="radio" name="paq" id="pqB" value="B">
+        <label class="pq" for="pqB">Paquete B <small>Más lento y ligero (masa 0.4), cerca del umbral. Rebota bastante más.</small></label>
+      </div>
+    </fieldset>
+
+    <div class="medidores">
+      <!-- MEDIDOR 1: R, la probabilidad de rebote. Escala de 0 a 0.1 (ampliada). -->
+      <div class="medidor tarjeta" style="background:var(--panel2)">
+        <h3>R · probabilidad de rebote</h3>
+        <svg id="gR" viewBox="0 0 200 128" role="img" aria-labelledby="gRt gRd">
+          <title id="gRt">Medidor de R</title>
+          <desc id="gRd">Aguja casi quieta cerca del extremo izquierdo de la escala, que va de 0 a 0.1. Al cambiar de corte no se mueve de forma visible.</desc>
+        </svg>
+        <div class="valor"><span id="vR">–</span><small id="vRsub"></small></div>
+        <p class="veredicto fijo" id="verR"></p>
+      </div>
+      <!-- MEDIDOR 2: Dx, alineamiento del espín. Escala de 0 a 1. -->
+      <div class="medidor tarjeta" style="background:var(--panel2)">
+        <h3>Dx · alineamiento del espín</h3>
+        <svg id="gD" viewBox="0 0 200 128" role="img" aria-labelledby="gDt gDd">
+          <title id="gDt">Medidor de Dx</title>
+          <desc id="gDd">Aguja sobre una escala de 0 a 1. Al cambiar de corte la aguja se mueve; la marca punteada muestra dónde estaba con el otro corte.</desc>
+        </svg>
+        <div class="valor"><span id="vD">–</span><small id="vDsub"></small></div>
+        <p class="veredicto cambia" id="verD"></p>
+      </div>
+    </div>
+    <p class="leyenda" style="margin-top:0">La aguja punteada y tenue marca el valor con el otro corte.</p>
+
+    <div class="envoltura-tabla">
+      <table class="tabla" id="tabla">
+        <caption id="tablaCap">Los mismos números en tabla.</caption>
+        <thead><tr><th scope="col">Cantidad</th><th scope="col">Cortes estáticos</th><th scope="col">Cortes PG</th></tr></thead>
+        <tbody id="tablaCuerpo"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="texto">
+    <h3>R: lo que cruza la pared</h3>
+    <p>R es la probabilidad de que el paquete rebote en lugar de caer. Se mide en la pared fija de la sección anterior, contando lo que cruza mientras pasa el tiempo. Con el paquete A, R vale unos 0.0048: casi 5 de cada 1000. Al cambiar de corte, la aguja ni se mueve. La diferencia es de seis millonésimas, más pequeña que el error numérico del propio cálculo.</p>
+    <p id="notaR"></p>
+    <h3>Dx: la flechita del espín</h3>
+    <p>La onda de una partícula como el electrón lleva consigo una pequeña «flechita» interna, el vector de Bloch. Dx mide cuánto se inclina esa flecha hacia una dirección concreta. En el caso más simple, el de una partícula libre, Dx dice qué parte de su energía es movimiento, y la parte restante, llamada Cx, qué parte es masa. Con el paquete A, Dx pasa de 0.665 en los cortes estáticos a 0.449 en los de caída libre, aunque es la misma onda. Con el paquete B el cambio es mucho más pequeño (de 0.629 a 0.617), pero otras cifras de la tabla sí se mueven.</p>
+    <p>Ojo con una cosa: cada corte va acompañado de su propio observador de referencia, el que se queda quieto y el que cae. El trabajo dice que cualquier afirmación sobre Dx debe nombrar el observador y la rebanada. Además, solo el instante inicial se puede comparar de forma limpia entre los dos cortes, y es el que muestran los medidores.</p>
+  </div>
+
+  <!-- La trampa: copiar los datos punto por punto en vez de transportarlos. -->
+  <div class="tarjeta" style="margin-top:18px;border-color:var(--rosa)">
+    <h3 style="margin-top:0">Una trampa en la que es fácil caer</h3>
+    <p>Para comparar dos cortes hay que partir de la <em>misma</em> onda en los dos. Si en vez de llevarla de una rebanada a la otra con cuidado copias sus valores punto por punto, estás comparando ondas distintas. Aprieta el botón para ver qué pasa con R.</p>
+    <button id="btnTrampa" type="button" aria-expanded="false" aria-controls="panelTrampa">Ver qué pasa si copio sin cuidado</button>
+    <div id="panelTrampa" hidden>
+      <div class="barra">
+        <div>R con el cálculo bien hecho (transporte): <b id="trBien"></b></div>
+        <div class="pista"><div class="relleno" id="bBien" style="background:var(--turquesa);width:0"></div></div>
+      </div>
+      <div class="barra">
+        <div>R copiando punto por punto: <b id="trMal"></b></div>
+        <div class="pista"><div class="relleno" id="bMal" style="background:var(--rosa);width:0"></div></div>
+      </div>
+      <p id="trTexto"></p>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================================
+     SECCIÓN 4 · Por qué importa
+========================================================================= -->
+<section aria-labelledby="s4">
+  <h2 id="s4"><span class="num">4</span>Por qué importa</h2>
+  <div class="texto">
+    <p>Piensa en una montaña. La altura de la cima sobre el nivel del mar es la misma suba quien suba y por el sendero que sea. En cambio, lo empinado que se siente el camino depende del sendero que elijas. Si quieres decir algo sobre la montaña, la altura te sirve; la pendiente de tu camino solo habla de tu camino.</p>
+    <p>En física pasa lo mismo con los cortes del espacio-tiempo. Una afirmación seria tiene que apoyarse en cantidades que no dependan de cómo se rebanó. Aquí, R pasa esa prueba y Dx no. Eso no vuelve «malo» a Dx. Solo obliga a decir siempre desde qué rebanada y para qué observador se está hablando.</p>
+    <p>Hay además una razón práctica. Un laboratorio puede reproducir una ecuación, pero no un espacio-tiempo: con iones atrapados o átomos fríos se puede imitar cómo se mueve una partícula cuya masa cambia de un lugar a otro, y no hay horizonte ni rebanadas que elegir. Por eso un simulador así solo puede poner a prueba afirmaciones que no dependan del corte. R es de esas. El trabajo comprobó además que perfiles de masa sin horizonte alguno, con la misma masa local o la misma pendiente de masa, reproducen el rebote del agujero negro con una diferencia de entre una diezmillonésima y dos diezmilésimas.</p>
+    <p>Los números de R, además, se mantienen cuando se mira muy lejos en el tiempo. Con el paquete B, a tiempos enormes, el rebote total tiende a R(∞) = 0.0481, con un margen de ±0.0011, en los dos cortes. Coinciden hasta unas ocho cienmilésimas.</p>
+
+    <h3>Lo que este trabajo no dice</h3>
+    <p>Es un modelo simplificado, de una dimensión de espacio más el tiempo, y no un agujero negro completo en tres dimensiones. El resultado de R(∞) se apoya en un solo paquete y es un intervalo, no un valor exacto. Y el propio trabajo cuenta lo que le salió mal: cinco hipótesis concretas, sobre el espín, sobre la cola del rebote y sobre el temblor rápido de la partícula, fallaron frente a criterios fijados de antemano (una de ellas quedó formalmente sin veredicto), y las publica todas.</p>
+  </div>
+</section>
+
+<!-- =========================================================================
+     SECCIÓN 5 · Para saber más
+========================================================================= -->
+<section aria-labelledby="s5">
+  <h2 id="s5"><span class="num">5</span>Para saber más</h2>
+  <div class="texto">
+    <p>Todo lo de esta página sale del trabajo original y de sus datos abiertos. Si quieres verificarlo o ir más a fondo, están aquí:</p>
+    <ul class="enlaces">
+      <li><strong>El artículo</strong> (en inglés, con fórmulas): <em>Foliation Invariance of Late-Time Dirac Flux and Slice-Dependent Bloch Observables in Painlevé–Gullstrand Coordinates</em>.<br>
+        <a class="doi" href="https://doi.org/10.5281/zenodo.24852793" rel="noopener">https://doi.org/10.5281/zenodo.24852793</a></li>
+      <li><strong>Los datos y el código</strong> (protocolos fijados, resúmenes numéricos y guiones de las figuras):<br>
+        <a class="doi" href="https://doi.org/10.5281/zenodo.24642034" rel="noopener">https://doi.org/10.5281/zenodo.24642034</a></li>
+    </ul>
+
+    <p style="margin-top:1.4rem"><strong>Autoría:</strong> <a href="https://orcid.org/0009-0004-5620-5352" rel="noopener">Dr. Effy Viridis, Investigadora independiente, El Salvador, ORCID 0009-0004-5620-5352</a>.</p>
+
+    <h3>Uso de herramientas de IA</h3>
+    <p><strong>Shoggothsito</strong> (un agente de Grok Bot) construyó esta página y escribió sus explicaciones. En el trabajo original, bajo la dirección de Effy, ese mismo agente escribió y ejecutó el código numérico, ayudó a contrastar resultados y a comprobar las referencias, y redactó y editó el texto del manuscrito. Effy revisa el contenido de esta página y responde por él. Las herramientas de IA no son autoras.</p>
+
+    <details>
+      <summary>Resumen de todas las simplificaciones</summary>
+      <ul>
+        <li>El paquete es una onda con masa en el cálculo; en el diagrama es un punto que sigue un rayo de luz.</li>
+        <li>Las curvas de las rebanadas son las de las fórmulas, pero las escalas y la pared de medición están ajustadas para verse.</li>
+        <li>La transición entre un corte y otro es animación; el trabajo estudia solo dos cortes.</li>
+        <li>Dx y Cx como «movimiento» y «masa» valen exactamente para una partícula libre sencilla; para la onda completa son una guía.</li>
+        <li>Todo el modelo vive en una dimensión de espacio más el tiempo, no en tres dimensiones.</li>
+        <li>Las agujas de los medidores usan escalas pensadas para leerse bien; las cifras exactas están debajo, en texto y en tabla.</li>
+      </ul>
+    </details>
+
+    <details>
+      <summary>Palabras que aparecen</summary>
+      <dl>
+        <dt><strong>Foliación</strong></dt><dd>Una manera de rebanar el espacio-tiempo en «ahoras».</dd>
+        <dt><strong>Tortuga (estática)</strong></dt><dd>El corte que usaría alguien quieto y lejano.</dd>
+        <dt><strong>Painlevé–Gullstrand (PG)</strong></dt><dd>El corte pensado para alguien que cae; atraviesa el horizonte.</dd>
+        <dt><strong>Vector de Bloch</strong></dt><dd>La «flechita» que resume el estado interno de espín de la onda.</dd>
+        <dt><strong>Invariante</strong></dt><dd>Que da lo mismo sin importar cómo se rebane o desde dónde se mire.</dd>
+      </dl>
+    </details>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer>
+  <div class="envoltura">
+    Página de un solo archivo, sin conexión a internet y sin rastreadores. Los números salen del artículo y de los resúmenes de datos citados arriba; si alguna cifra te parece rara, el artículo manda.
+  </div>
+</footer>
+
+<script>
+/* ===========================================================================
+   JAVASCRIPT
+   Todo el comportamiento de la página vive en esta función autoejecutable para
+   no ensuciar el espacio global. Orden de lectura:
+     A. Datos del paper
+     B. Geometría exacta de los cortes (fórmulas del paper)
+     C. Utilidades de dibujo y color
+     D. Diagrama de la sección 2
+     E. Medidores y tabla de la sección 3
+     F. Estado compartido y eventos
+=========================================================================== */
+(function(){
+'use strict';
+
+/* ---------------------------------------------------------------------------
+   A. DATOS DEL PAPER
+   Cada cifra viene del preprint (Sec. = sección, Tabla = tabla) y coincide con
+   los resúmenes JSON del paquete de Zenodo (tests_13_3/reports). Nada se
+   inventa ni se redondea de más: se guarda tal cual y se redondea al mostrar.
+   "est" = cortes estáticos (tortuga). "pg" = cortes Painlevé–Gullstrand.
+   Cx, Dx, s = componentes y longitud del vector de Bloch en el instante inicial.
+--------------------------------------------------------------------------- */
+var DATOS = {
+  A: { /* "Phase 1": masa m=1.2 (Sec. II B). */
+    nombre: 'A',
+    R:  { est: 0.0048402316, pg: 0.0048342964 },  /* Tabla I, columna Phase 1 (pared r = 2.011768, T = 400) */
+    dR: 5.94e-6,                                  /* Tabla I, |ΔR| */
+    Cx: { est: 0.7468, pg: 0.8636 },              /* Sec. III E */
+    Dx: { est: 0.6650, pg: 0.4495 },              /* Sec. III E (JSON: 0.66503 y 0.44947) */
+    s:  { est: 1.0000, pg: 0.9668 },              /* Sec. III E */
+    copiaR: 0.25832734,                           /* Tabla I, copia punto a punto: R = 1 − TH */
+    notaR: 'Con el paquete A todo está asentado: el rebote se asienta pronto en un valor fijo, y los dos cortes dan R casi idéntico: se separan por seis millonésimas.'
+  },
+  B: { /* "Rmax": masa m=0.4, cerca del umbral (Sec. II B). */
+    nombre: 'B',
+    R:  { est: 0.0563424627, pg: 0.0561298051 },  /* Tabla I, columna Rmax (T = 800) */
+    dR: 2.13e-4,                                  /* Tabla I, |ΔR|; nota b: la cola aún no se había asentado a T = 800 */
+    Cx: { est: 0.7777, pg: 0.7229 },              /* Sec. III E */
+    Dx: { est: 0.6287, pg: 0.6172 },              /* Sec. III E */
+    s:  { est: 1.0000, pg: 0.9187 },              /* Sec. III E */
+    copiaR: 0.28536246,                           /* Tabla I, copia punto a punto */
+    notaR: 'Con el paquete B, a tiempo 800 el rebote todavía bajaba despacio, y por eso la diferencia entre cortes (dos diezmilésimas) es mayor. El propio trabajo avisa de ello, y por eso estudia también el límite a tiempos enormes (ver sección 4), donde los dos cortes coinciden mejor.'
+  }
+};
+var R_ESCALA_MAX = 0.1;  /* escala del medidor de R: de 0 a 0.1 (solo visual) */
+
+/* ---------------------------------------------------------------------------
+   B. GEOMETRÍA DE LOS CORTES
+   Unidades del paper: G = c = ħ = 1, radio de Schwarzschild rs = 2 (Sec. II A).
+   Dibujamos el diagrama en coordenadas PG (r horizontal, tPG vertical).
+   - Cortes PG: tPG = constante  → líneas horizontales (cruzan el horizonte).
+   - Cortes estáticos: t = constante, o sea tPG = t + F(r), con la función de
+     altura F de la Ec. (3) del paper. F → −∞ en el horizonte, así que cada
+     rebanada estática se hunde pegada al horizonte y no lo cruza.
+--------------------------------------------------------------------------- */
+var RS = 2;
+
+/* Función de altura F(r) del paper, Ec. (3):  F = 2√(r·rs) + rs·ln((√r−√rs)/(√r+√rs)) */
+function F(r){
+  var s = Math.sqrt(r), q = Math.sqrt(RS);
+  return 2*Math.sqrt(r*RS) + RS*Math.log((s-q)/(s+q));
+}
+/* Velocidad de caída libre de PG: v = √(rs/r). La luz que cae avanza a dr/dtPG = −(1+v). */
+function vel(r){ return Math.sqrt(RS/r); }
+
+/* Rango del diagrama (en unidades del paper). */
+var R_MAX = 8.5, T_MIN = -5, T_MAX = 8.5;
+var R_INI = 8;           /* de dónde "sale" el paquete del dibujo */
+var R_PARED = 2.12;      /* pared de medición dibujada (en el cálculo es 2.011768; ver nota de simplificación) */
+
+/* Trayectoria del rayo de luz que cae, tPG(r), por integración numérica de
+   dr/dtPG = −(1+v) desde R_INI hacia el centro. Se guarda en una tabla para
+   consultarla rápido en cada fotograma. */
+var PASO_R = 0.0025, R_FIN = 0.05;
+var NTAB = Math.round((R_INI - R_FIN)/PASO_R) + 1;
+var TAB_T = new Float64Array(NTAB);   /* TAB_T[i] = tPG cuando r = R_INI − i·PASO_R */
+(function(){
+  TAB_T[0] = 0;
+  for (var i = 1; i < NTAB; i++){
+    var r1 = R_INI - (i-1)*PASO_R, r2 = R_INI - i*PASO_R;
+    /* dt = dr / (1+v), regla del trapecio */
+    TAB_T[i] = TAB_T[i-1] + 0.5*PASO_R*(1/(1+vel(r1)) + 1/(1+vel(r2)));
+  }
+})();
+/* tPG del rayo a una distancia r (interpolación lineal en la tabla). */
+function rayoT(r){
+  var x = (R_INI - r)/PASO_R;
+  if (x <= 0) return 0;
+  if (x >= NTAB-1) return TAB_T[NTAB-1];
+  var i = Math.floor(x), f = x - i;
+  return TAB_T[i]*(1-f) + TAB_T[i+1]*f;
+}
+var T_FIN = rayoT(0.2);        /* tiempo PG en que el rayo llega casi al centro */
+var C_MAX = 12;                /* constante t del último corte estático mostrado */
+var C_0 = -F(R_INI);           /* el corte estático u=0 pasa justo por el punto de salida */
+
+/* Altura (tPG) de la rebanada número u∈[0,1] en el punto r.
+   a=0 → corte PG puro (horizontal). a=1 → corte estático puro.
+   Valores intermedios: mezcla lineal, solo para la animación de transición. */
+function altura(r, u, a){
+  var L = u*T_FIN;                           /* nivel del corte PG */
+  var c = C_0 + u*(C_MAX - C_0);             /* constante del corte estático */
+  var rr = Math.max(r, RS + 1e-4);           /* F no existe dentro del horizonte */
+  return (1-a)*L + a*(c + F(rr));
+}
+
+/* Posición del paquete sobre la rebanada u: primer punto, viniendo de lejos,
+   donde la rebanada corta al rayo. Se busca el cambio de signo de
+   altura − rayoT al barrer r de afuera hacia adentro. */
+function posPaquete(u, a){
+  var rPrev = R_INI, gPrev = altura(rPrev, u, a) - rayoT(rPrev);
+  if (gPrev <= 0) return R_INI;              /* u = 0: justo en la salida */
+  for (var r = R_INI - 0.02; r >= R_FIN; r -= 0.02){
+    var g = altura(r, u, a) - rayoT(r);
+    if (g <= 0){                              /* cruce entre rPrev y r: afinar con interpolación */
+      var f = gPrev/(gPrev - g);
+      return rPrev + f*(r - rPrev);
+    }
+    rPrev = r; gPrev = g;
+  }
+  return R_FIN;                               /* la rebanada ya pasó de largo: cerca del centro */
+}
+
+/* ---------------------------------------------------------------------------
+   C. UTILIDADES
+--------------------------------------------------------------------------- */
+function $(id){ return document.getElementById(id); }
+function lerp(a,b,t){ return a + (b-a)*t; }
+function suave(t){ return t<0.5 ? 2*t*t : 1 - Math.pow(-2*t+2,2)/2; }   /* aceleración suave 0→1 */
+/* Mezcla dos colores [r,g,b] y devuelve texto CSS. */
+function mezcla(c1,c2,t){
+  return 'rgb(' + Math.round(lerp(c1[0],c2[0],t)) + ',' + Math.round(lerp(c1[1],c2[1],t)) + ',' + Math.round(lerp(c1[2],c2[2],t)) + ')';
+}
+var COL_PG  = [95,227,224];    /* cian (cortes en caída libre) */
+var COL_EST = [255,193,94];    /* oro del disco de acreción (cortes estáticos) */
+var reducirMov = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Decimales con punto (convención de El Salvador y del paper). */
+function fmt(x, d){ return x.toFixed(d); }
+
+/* ---------------------------------------------------------------------------
+   F (adelantado). ESTADO COMPARTIDO
+   Las dos secciones interactivas comparten el mismo "corte" para que lo que
+   eliges arriba se refleje abajo.
+--------------------------------------------------------------------------- */
+var estado = {
+  corte: 'est',        /* 'est' o 'pg' */
+  paquete: 'A',
+  a: 1,                /* mezcla visible: 1 = estático, 0 = PG (se anima hacia aTarget) */
+  aTarget: 1,
+  u: 0.45,             /* momento (0..1) */
+  jugando: false,
+  pausaFinal: 0,       /* cuenta atrás de la pausa antes de repetir */
+  /* valores mostrados actualmente por las agujas (se animan hacia su destino) */
+  gR: 0, gRFant: 0, gD: 0, gDFant: 0
+};
+
+/* ---------------------------------------------------------------------------
+   D. DIAGRAMA DE LA SECCIÓN 2 (canvas)
+--------------------------------------------------------------------------- */
+var cv = $('diagrama'), cx = cv.getContext('2d');
+var geo = {};   /* medidas del lienzo recalculadas al cambiar de tamaño */
+
+/* Ajusta la resolución real del canvas al tamaño en pantalla (nítido en
+   pantallas de alta densidad como la del S26 Ultra) y fija proporciones:
+   más alto en móvil (mucho espacio vertical), más ancho en escritorio. */
+function ajustarLienzo(){
+  var w = cv.parentElement.clientWidth || 360;
+  var h = w < 560 ? Math.round(w*1.12) : Math.round(w*0.66);
+  var dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+  cv.style.height = h + 'px';
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  var f = Math.max(11.5, Math.min(15, w/46));          /* tamaño de letra del dibujo */
+  var franja = Math.round(h*0.17);                      /* franja inferior: vista de una sola rebanada */
+  geo = { w:w, h:h, f:f, franja:franja,
+          px: Math.round(f*2.6), py: 12,                 /* esquina del área del diagrama */
+          pw: w - Math.round(f*2.6) - 12,
+          ph: h - franja - 12 - Math.round(f*2.3) - 8 };
+  pedirDibujo();
+}
+/* Conversión de unidades del paper a píxeles. */
+function X(r){ return geo.px + (r/R_MAX)*geo.pw; }
+function Y(t){ return geo.py + (1 - (t - T_MIN)/(T_MAX - T_MIN))*geo.ph; }
+
+/* Dibuja una polilínea de la rebanada u con mezcla a, recortada al área del
+   diagrama. Se muestrea más fino cerca del horizonte, donde F cae en picada. */
+function trazarRebanada(u, a){
+  cx.beginPath();
+  var primero = true, r, i;
+  /* Parte exterior: de R_MAX hasta el horizonte (muestreo geométrico cerca de rs). */
+  var pts = [];
+  for (r = R_MAX; r > 2.4; r -= 0.1) pts.push(r);
+  for (i = 0; i <= 70; i++) pts.push(2 + 0.4*Math.pow(0.8, i) );
+  pts.push(2.0001);
+  for (i = 0; i < pts.length; i++){
+    var x = X(pts[i]), y = Y(altura(pts[i], u, a));
+    if (primero){ cx.moveTo(x,y); primero = false; } else cx.lineTo(x,y);
+  }
+  cx.stroke();
+  /* Parte interior (r < rs): solo existe para los cortes PG; se desvanece al mezclar. */
+  if (a < 0.999){
+    var prev = cx.globalAlpha;
+    cx.globalAlpha = prev*Math.pow(1-a, 2);
+    cx.beginPath();
+    cx.moveTo(X(2.0001), Y(altura(2.0001,u,a)));
+    cx.lineTo(X(0), Y(altura(2.0001,u,a)));
+    cx.stroke();
+    cx.globalAlpha = prev;
+  }
+}
+
+/* Dibuja el cono de luz mínimo («V») en el punto (r,t). Pendientes reales:
+   luz que cae dr/dt = −(1+v); luz que sale dr/dt = 1−v (≤ 0 dentro del horizonte). */
+function cono(r, t){
+  var v = vel(r), dt = 0.75;
+  cx.beginPath();
+  cx.moveTo(X(r + (1 - v)*dt), Y(t + dt));
+  cx.lineTo(X(r), Y(t));
+  cx.lineTo(X(r - (1 + v)*dt), Y(t + dt));
+  cx.stroke();
+}
+
+/* Dibuja todo el diagrama en su estado actual. */
+function dibujar(){
+  var g = geo, a = estado.a, u = estado.u;
+  cx.clearRect(0,0,g.w,g.h);
+  cx.font = g.f + 'px system-ui,Arial,sans-serif';
+
+  /* --- Interior del agujero negro: franja oscura a la izquierda del horizonte --- */
+  var grad = cx.createLinearGradient(X(0),0,X(2),0);
+  /* Interior: negro profundo que se aclara hacia un violeta suave junto al horizonte. */
+  grad.addColorStop(0,'#000'); grad.addColorStop(0.7,'rgba(22,12,52,1)'); grad.addColorStop(1,'rgba(74,46,150,0.75)');
+  cx.fillStyle = grad;
+  cx.fillRect(X(0), g.py, X(2)-X(0), g.ph);
+
+  /* --- Recorte: todo lo que sigue se dibuja solo dentro del área del diagrama --- */
+  cx.save();
+  cx.beginPath(); cx.rect(g.px, g.py, g.pw, g.ph); cx.clip();
+
+  /* Conos de luz tenues (ver nota de lectura en el texto). */
+  cx.strokeStyle = 'rgba(216,208,255,0.5)'; cx.lineWidth = 1;   /* conos de luz: líneas finas y elegantes */
+  var puntosCono = [[3.4,-3.6],[3.4,-0.6],[3.4,2.4],[5.6,-2.6],[5.6,0.4],[5.6,3.4],[7.6,-3.4],[7.6,-0.4],
+                    [1.4,-3.6],[1.4,-0.6],[1.4,2.4],[0.7,0.9]];
+  for (var i = 0; i < puntosCono.length; i++) cono(puntosCono[i][0], puntosCono[i][1]);
+
+  /* Color de las rebanadas: mezcla entre turquesa (PG) y ámbar (estático). */
+  var color = mezcla(COL_PG, COL_EST, a);
+
+  /* Familia de rebanadas tenues (7 niveles). */
+  cx.strokeStyle = color; cx.lineWidth = 1.3; cx.globalAlpha = 0.32;
+  for (var k = 0; k <= 8; k++) trazarRebanada(k/8, a);
+  cx.globalAlpha = 1;
+
+  /* Rayo de luz (trayectoria del paquete en el dibujo): tramo ya recorrido continuo, resto punteado. */
+  var rp = posPaquete(u, a);
+  cx.lineWidth = 2.2; cx.strokeStyle = '#fff6e6'; cx.shadowColor = 'rgba(255,190,110,0.9)'; cx.shadowBlur = 8;   /* rayo: blanco cálido con brillo */
+  cx.beginPath();
+  for (var r = R_INI; r >= rp; r -= 0.03){
+    var xx = X(r), yy = Y(rayoT(r));
+    if (r === R_INI) cx.moveTo(xx,yy); else cx.lineTo(xx,yy);
+  }
+  cx.lineTo(X(rp), Y(rayoT(rp)));
+  cx.stroke();
+  cx.setLineDash([3,5]); cx.strokeStyle = 'rgba(255,255,255,0.45)';
+  cx.beginPath();
+  for (r = rp; r >= R_FIN; r -= 0.03){
+    xx = X(r); yy = Y(rayoT(r));
+    if (r === rp) cx.moveTo(xx,yy); else cx.lineTo(xx,yy);
+  }
+  cx.stroke(); cx.setLineDash([]); cx.shadowBlur = 0;
+
+  /* Rebanada activa (la que corresponde al «momento»), más gruesa y brillante. */
+  cx.strokeStyle = color; cx.lineWidth = 3.4; cx.shadowColor = color; cx.shadowBlur = 14; trazarRebanada(u, a); cx.shadowBlur = 0;   /* rebanada activa con halo */
+
+  /* Pared de medición: línea rosa discontinua a distancia fija del centro. */
+  cx.strokeStyle = '#ff9ec4'; cx.lineWidth = 1.8; cx.setLineDash([7,6]);
+  cx.beginPath(); cx.moveTo(X(R_PARED), g.py); cx.lineTo(X(R_PARED), g.py + g.ph); cx.stroke();
+  cx.setLineDash([]);
+
+  /* Paquete: punto brillante con halo, sobre la rebanada activa. */
+  var px = X(rp), py = Y(rayoT(rp));
+  var halo = cx.createRadialGradient(px,py,0,px,py,g.f*1.9);
+  halo.addColorStop(0,'rgba(255,248,232,0.95)'); halo.addColorStop(0.35,'rgba(255,200,130,0.4)'); halo.addColorStop(1,'rgba(255,170,80,0)');
+  cx.fillStyle = halo; cx.beginPath(); cx.arc(px,py,g.f*1.9,0,6.2832); cx.fill();
+  cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(px,py,g.f*0.45,0,6.2832); cx.fill();
+  cx.restore();
+
+  /* --- Horizonte: línea vertical en r = rs --- */
+  /* Horizonte: línea violeta suave con un resplandor sutil. */
+  cx.strokeStyle = '#c4adff'; cx.lineWidth = 2; cx.setLineDash([2,0]); cx.shadowColor = 'rgba(160,120,255,0.95)'; cx.shadowBlur = 16;
+  cx.beginPath(); cx.moveTo(X(2), g.py); cx.lineTo(X(2), g.py + g.ph); cx.stroke(); cx.shadowBlur = 0;
+
+  /* --- Marco y etiquetas del diagrama --- */
+  cx.strokeStyle = 'rgba(165,150,240,0.35)'; cx.lineWidth = 1;
+  cx.strokeRect(g.px + 0.5, g.py + 0.5, g.pw, g.ph);
+  cx.fillStyle = '#d8c9ff'; cx.textAlign = 'left';
+  cx.fillText('horizonte', X(2) + 5, g.py + g.f*1.15);
+  cx.fillStyle = '#c9c5de';
+  cx.fillText('interior', X(0) + 6, g.py + g.f*1.15 + g.f*1.3);
+  cx.fillStyle = '#ff9ec4';
+  cx.fillText('pared', X(R_PARED) + 5, g.py + g.f*2.6 + g.f*1.3);
+  cx.fillStyle = '#c9c5de'; cx.textAlign = 'center';
+  cx.fillText('distancia al centro →', g.px + g.pw/2, g.py + g.ph + g.f*1.5);
+  cx.save(); cx.translate(g.f*0.95, g.py + g.ph/2); cx.rotate(-Math.PI/2);
+  cx.fillText('tiempo →', 0, 0); cx.restore();
+
+  /* --- Franja inferior: así se ve UNA sola rebanada (línea de posiciones) --- */
+  var fy = g.py + g.ph + g.f*2.3 + 8, fh = g.franja - 6;
+  cx.fillStyle = '#c9c5de'; cx.textAlign = 'left';
+  cx.fillText('la rebanada elegida, vista de lado:', g.px, fy + g.f*0.2);
+  var ly = fy + fh*0.62;                     /* altura de la línea */
+  cx.strokeStyle = 'rgba(150,140,210,0.7)'; cx.lineWidth = 2;
+  cx.beginPath(); cx.moveTo(X(0), ly); cx.lineTo(X(R_MAX), ly); cx.stroke();
+  /* interior sombreado y marca del horizonte */
+  cx.fillStyle = 'rgba(0,0,0,0.9)'; cx.fillRect(X(0), ly - fh*0.22, X(2)-X(0), fh*0.44);
+  cx.strokeStyle = '#c4adff'; cx.lineWidth = 2.4;
+  cx.beginPath(); cx.moveTo(X(2), ly - fh*0.3); cx.lineTo(X(2), ly + fh*0.3); cx.stroke();
+  /* el paquete en esa rebanada */
+  var hl = cx.createRadialGradient(X(rp),ly,0,X(rp),ly,g.f*1.6);
+  hl.addColorStop(0,'rgba(255,248,232,0.95)'); hl.addColorStop(1,'rgba(255,170,80,0)');
+  cx.fillStyle = hl; cx.beginPath(); cx.arc(X(rp),ly,g.f*1.6,0,6.2832); cx.fill();
+  cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(X(rp),ly,g.f*0.45,0,6.2832); cx.fill();
+}
+
+/* Petición de dibujo: el bucle de animación corre solo mientras algo se mueve,
+   para gastar poca batería. */
+var rafId = 0, ultimo = 0;
+function pedirDibujo(){ if (!rafId) rafId = requestAnimationFrame(fotograma); }
+function fotograma(ts){
+  rafId = 0;
+  var dt = ultimo ? Math.min((ts - ultimo)/1000, 0.1) : 0.016;
+  ultimo = ts;
+  var mover = false;
+
+  /* Transición entre cortes: la mezcla a se acerca a su destino en ~0.9 s. */
+  if (estado.a !== estado.aTarget){
+    var paso = dt/0.9;
+    estado.a = estado.a < estado.aTarget ? Math.min(estado.aTarget, estado.a + paso)
+                                          : Math.max(estado.aTarget, estado.a - paso);
+    if (reducirMov) estado.a = estado.aTarget;
+    mover = true;
+  }
+  /* Reproducción del tiempo: 12 s de punta a punta, con una pausa antes de repetir. */
+  if (estado.jugando){
+    if (estado.pausaFinal > 0){
+      estado.pausaFinal -= dt;
+      if (estado.pausaFinal <= 0){ estado.u = 0; }
+    } else {
+      estado.u += dt/12;
+      if (estado.u >= 1){ estado.u = 1; estado.pausaFinal = 1.4; }
+    }
+    $('tiempo').value = Math.round(estado.u*1000);
+    mover = true;
+  }
+  /* Agujas de los medidores. */
+  if (animarAgujas(dt)) mover = true;
+
+  dibujar();
+  actualizarRelato();
+  if (mover) pedirDibujo(); else ultimo = 0;
+}
+
+/* Texto en vivo: describe dónde está el paquete según el corte. Solo se
+   reescribe cuando cambia la zona o el corte, para no saturar al lector de pantalla. */
+var relatoPrev = '';
+function actualizarRelato(){
+  var rp = posPaquete(estado.u, estado.aTarget);   /* usa el corte elegido, no el de la animación */
+  var zona = rp > 2.05 ? 'fuera' : (rp > 2 ? 'borde' : 'dentro');
+  var clave = estado.corte + zona;
+  if (clave === relatoPrev) return;
+  relatoPrev = clave;
+  var t;
+  if (estado.corte === 'est'){
+    t = zona === 'fuera'
+      ? 'Con cortes estáticos, en este «ahora» el paquete sigue lejos del horizonte y se acerca.'
+      : 'Con cortes estáticos, el paquete se pega al horizonte y la rebanada nunca lo cruza. Sigue «sin entrar» por mucho que avance el tiempo.';
+  } else {
+    t = zona === 'fuera'
+      ? 'Con cortes en caída libre, en este «ahora» el paquete sigue fuera, acercándose.'
+      : (zona === 'borde'
+          ? 'Con cortes en caída libre, el paquete llega al horizonte sin que la rebanada tenga ningún problema.'
+          : 'Con cortes en caída libre, la rebanada atraviesa el horizonte y el paquete ya está adentro, rumbo al centro.');
+  }
+  $('relato2').textContent = t;
+}
+
+/* ---------------------------------------------------------------------------
+   E. MEDIDORES Y TABLA DE LA SECCIÓN 3 (SVG)
+--------------------------------------------------------------------------- */
+var NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, padre){
+  var e = document.createElementNS(NS, tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (padre) padre.appendChild(e);
+  return e;
+}
+/* Construye un medidor semicircular: pista, marcas, aguja fantasma y aguja.
+   Devuelve las agujas para poder girarlas después. */
+function crearMedidor(svg, max, marcas, color, degradado){
+  var cxm = 100, cym = 104, rad = 76, id = svg.id;
+  /* Definiciones: degradado tipo disco de acreción para el arco de progreso. */
+  var defs = el('defs', {}, svg);
+  var lg = el('linearGradient', {id:'gr'+id, x1:'0', y1:'0', x2:'1', y2:'0'}, defs);
+  degradado.forEach(function(c, k){ el('stop', {offset:(100*k/(degradado.length-1))+'%', 'stop-color':c}, lg); });
+  /* Pista: semicírculo de 180°, translúcido. */
+  el('path', {d:'M24 104 A76 76 0 0 1 176 104', fill:'none', stroke:'rgba(120,110,200,0.22)', 'stroke-width':14, 'stroke-linecap':'round'}, svg);
+  /* Arco de progreso con degradado: se llena hasta el valor actual (se actualiza al animar). */
+  var prog = el('path', {d:'M24 104 A76 76 0 0 1 176 104', fill:'none', stroke:'url(#gr'+id+')', 'stroke-width':14, 'stroke-linecap':'round',
+                         pathLength:100, 'stroke-dasharray':'0 100', opacity:0.9}, svg);
+  prog.style.filter = 'drop-shadow(0 0 5px ' + color + ')';
+  /* Marcas y números en la escala. */
+  marcas.forEach(function(m){
+    var ang = Math.PI*(1 - m/max);
+    var x1 = cxm + (rad-11)*Math.cos(ang), y1 = cym - (rad-11)*Math.sin(ang);
+    var x2 = cxm + (rad+1)*Math.cos(ang),  y2 = cym - (rad+1)*Math.sin(ang);
+    el('line', {x1:x1,y1:y1,x2:x2,y2:y2, stroke:'#c9c5de', 'stroke-width':1.4}, svg);
+    var tx = cxm + (rad+13)*Math.cos(ang), ty = cym - (rad+13)*Math.sin(ang) + 3;
+    var t = el('text', {x:tx, y:ty, fill:'#c9c5de', 'font-size':9, 'text-anchor':'middle'}, svg);
+    t.textContent = String(m);
+  });
+  /* Aguja fantasma (valor con el otro corte): punteada y tenue. */
+  var fant = el('line', {x1:cxm,y1:cym,x2:cxm,y2:cym-rad+8, stroke:color, 'stroke-width':2.4,
+                         'stroke-dasharray':'3 3', opacity:0.6, 'stroke-linecap':'round'}, svg);
+  /* Aguja principal: blanca cálida con resplandor del color del medidor. */
+  var ag = el('line', {x1:cxm,y1:cym,x2:cxm,y2:cym-rad+6, stroke:'#fff8ec', 'stroke-width':3.6, 'stroke-linecap':'round'}, svg);
+  ag.style.filter = 'drop-shadow(0 0 4px ' + color + ') drop-shadow(0 0 9px ' + color + ')';
+  var hub = el('circle', {cx:cxm, cy:cym, r:7, fill:color, stroke:'#fff8ec', 'stroke-width':1.2}, svg);
+  hub.style.filter = 'drop-shadow(0 0 6px ' + color + ')';
+  return {aguja:ag, fantasma:fant, prog:prog, max:max};
+}
+/* R: oro y naranja del disco de acreción. */
+var medR = crearMedidor($('gR'), R_ESCALA_MAX, [0,0.025,0.05,0.075,0.1], '#ffb347', ['#ffe3a0','#ffb347','#ff7a2e','#d9341f']);
+/* Dx: azul a magenta (lo que cambia con el corte). */
+var medD = crearMedidor($('gD'), 1, [0,0.25,0.5,0.75,1], '#c4a6ff', ['#7fb6ff','#b69cff','#e283d8','#ff8fb8']);
+
+/* Gira una aguja según su valor: 0 → −90° (izquierda), máximo → +90° (derecha). */
+function girar(aguja, valor, max){
+  var ang = -90 + 180*Math.max(0, Math.min(1, valor/max));
+  aguja.setAttribute('transform', 'rotate(' + ang + ' 100 104)');
+}
+
+/* Anima las agujas hacia los valores del corte y paquete elegidos.
+   Devuelve true mientras sigan moviéndose. */
+function animarAgujas(dt){
+  var P = DATOS[estado.paquete], otro = estado.corte === 'est' ? 'pg' : 'est';
+  var dest = { R:P.R[estado.corte], Rf:P.R[otro], D:P.Dx[estado.corte], Df:P.Dx[otro] };
+  var k = reducirMov ? 1 : Math.min(1, dt*6);       /* suavizado exponencial */
+  var mov = false;
+  function paso(actual, meta, escala){
+    var d = meta - actual;
+    if (Math.abs(d) < escala*0.0005) return meta;
+    mov = true; return actual + d*k;
+  }
+  estado.gR     = paso(estado.gR,     dest.R,  R_ESCALA_MAX);
+  estado.gRFant = paso(estado.gRFant, dest.Rf, R_ESCALA_MAX);
+  estado.gD     = paso(estado.gD,     dest.D,  1);
+  estado.gDFant = paso(estado.gDFant, dest.Df, 1);
+  girar(medR.aguja, estado.gR, R_ESCALA_MAX);  girar(medR.fantasma, estado.gRFant, R_ESCALA_MAX);
+  girar(medD.aguja, estado.gD, 1);             girar(medD.fantasma, estado.gDFant, 1);
+  /* Arcos de progreso: porcentaje de la escala (pathLength = 100). */
+  medR.prog.setAttribute('stroke-dasharray', (100*Math.min(1,estado.gR/R_ESCALA_MAX)) + ' 100');
+  medD.prog.setAttribute('stroke-dasharray', (100*Math.min(1,estado.gD)) + ' 100');
+  return mov;
+}
+
+/* Textos de los medidores, la tabla y la trampa (no dependen de la animación). */
+function actualizarTextos(){
+  var P = DATOS[estado.paquete];
+  var nombreCorte = estado.corte === 'est' ? 'cortes estáticos' : 'cortes PG';
+  var d7 = function(x){ return fmt(x, 7); };
+  $('vR').textContent = 'R = ' + d7(P.R[estado.corte]);
+  $('vRsub').textContent = 'con ' + nombreCorte;
+  $('verR').textContent = 'Casi no cambia: la diferencia entre cortes es de ' + notacion(P.dR) + '.';
+  $('vD').textContent = 'Dx = ' + fmt(P.Dx[estado.corte], 3);
+  $('vDsub').textContent = 'con ' + nombreCorte;
+  var cambio = P.Dx.est - P.Dx.pg;
+  $('verD').textContent = 'Cambia: pasa de ' + fmt(P.Dx.est,3) + ' (estáticos) a ' + fmt(P.Dx.pg,3) + ' (PG), unos ' + fmt(Math.abs(cambio),3) + ' de diferencia.';
+  $('notaR').textContent = P.notaR;
+
+  /* Tabla de datos, con lo mismo que muestran los medidores. */
+  var filas = [
+    ['R (rebote en la pared)', d7(P.R.est), d7(P.R.pg)],
+    ['Dx (alineamiento del espín)', fmt(P.Dx.est,4), fmt(P.Dx.pg,4)],
+    ['Cx (coherencia)', fmt(P.Cx.est,4), fmt(P.Cx.pg,4)],
+    ['|s| (largo de la flechita)', fmt(P.s.est,4), fmt(P.s.pg,4)]
+  ];
+  $('tablaCuerpo').innerHTML = filas.map(function(f){
+    return '<tr><th scope="row" style="font-weight:400">' + f[0] + '</th><td>' + f[1] + '</td><td>' + f[2] + '</td></tr>';
+  }).join('');
+  $('tablaCap').textContent = 'Paquete ' + P.nombre + ', instante inicial. R se mide en la pared fija; las demás son del vector de Bloch (Sec. III E del trabajo).';
+
+  /* La trampa. */
+  $('trBien').textContent = fmt(P.R.est, 4);
+  $('trMal').textContent = fmt(P.copiaR, 4);
+  $('bBien').style.width = (100*P.R.est/0.3) + '%';
+  $('bMal').style.width = (100*P.copiaR/0.3) + '%';
+  var veces = P.copiaR/P.R.est;
+  $('trTexto').textContent = 'Con el paquete ' + P.nombre + ', la copia descuidada da un R unas ' + Math.round(veces) + ' veces mayor, y además la onda copiada ni siquiera conserva su cantidad total: en lugar de 1 tiene solo 0.76 de probabilidad. No es física nueva: es un error de comparación. El trabajo dice que sus mayores discrepancias vinieron de errores de este tipo y no de la física.';
+}
+/* Escribe un número pequeño como "5.94 × 10⁻⁶" (sin librerías). */
+function notacion(x){
+  var e = Math.floor(Math.log10(x)), m = x/Math.pow(10,e);
+  return fmt(m,2) + ' × 10' + sup(-e);
+}
+/* Superíndices Unicode para escribir 10⁻⁶ sin librerías. */
+function sup(n){   /* recibe el exponente positivo; devuelve el superíndice negativo */
+  var m = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+  return '⁻' + String(n).split('').map(function(c){ return m[c]; }).join('');
+}
+
+/* ---------------------------------------------------------------------------
+   F. EVENTOS Y SINCRONÍA
+--------------------------------------------------------------------------- */
+/* Cambia de corte: actualiza los dos selectores, la mezcla y los medidores. */
+function elegirCorte(c){
+  estado.corte = c;
+  estado.aTarget = (c === 'est') ? 1 : 0;
+  $('c2e').checked = $('c3e').checked = (c === 'est');
+  $('c2p').checked = $('c3p').checked = (c === 'pg');
+  relatoPrev = '';
+  actualizarTextos();
+  pedirDibujo();
+}
+['c2e','c2p','c3e','c3p'].forEach(function(id){
+  $(id).addEventListener('change', function(e){ if (e.target.checked) elegirCorte(e.target.value); });
+});
+['pqA','pqB'].forEach(function(id){
+  $(id).addEventListener('change', function(e){
+    if (e.target.checked){ estado.paquete = e.target.value; actualizarTextos(); pedirDibujo(); }
+  });
+});
+
+/* Deslizador de tiempo: al moverlo se detiene la reproducción automática. */
+var desliz = $('tiempo');
+function textoMomento(){
+  var rp = posPaquete(estado.u, estado.aTarget);
+  var donde = rp > 2.05 ? 'paquete fuera del horizonte' : (rp > 2 ? 'paquete en el borde del horizonte' : 'paquete dentro del agujero negro');
+  desliz.setAttribute('aria-valuetext', 'momento ' + Math.round(estado.u*100) + ' por ciento, ' + donde);
+}
+desliz.addEventListener('input', function(){
+  estado.u = desliz.value/1000;
+  detener(); textoMomento(); pedirDibujo();
+});
+
+/* Botón de reproducir / pausa. */
+var btnPlay = $('btnPlay');
+function detener(){ estado.jugando = false; btnPlay.setAttribute('aria-pressed','false'); btnPlay.textContent = '▶ Reproducir'; }
+btnPlay.addEventListener('click', function(){
+  if (estado.jugando){ detener(); return; }
+  estado.jugando = true; estado.pausaFinal = 0;
+  if (estado.u >= 0.999) estado.u = 0;
+  btnPlay.setAttribute('aria-pressed','true'); btnPlay.textContent = '❚❚ Pausa';
+  pedirDibujo();
+});
+
+/* Botón de la trampa: muestra u oculta el panel. */
+var btnT = $('btnTrampa');
+btnT.addEventListener('click', function(){
+  var abre = btnT.getAttribute('aria-expanded') !== 'true';
+  btnT.setAttribute('aria-expanded', abre ? 'true' : 'false');
+  $('panelTrampa').hidden = !abre;
+  btnT.textContent = abre ? 'Ocultar' : 'Ver qué pasa si copio sin cuidado';
+});
+
+/* Redibujar si cambia el tamaño de la ventana o gira el teléfono. */
+window.addEventListener('resize', ajustarLienzo);
+if (window.ResizeObserver) new ResizeObserver(function(){ ajustarLienzo(); }).observe(cv.parentElement);
+
+/* Arranque: valores iniciales de las agujas sin animación y primer dibujo. */
+(function(){
+  var P = DATOS.A;
+  estado.gR = P.R.est; estado.gRFant = P.R.pg; estado.gD = P.Dx.est; estado.gDFant = P.Dx.pg;
+  girar(medR.aguja, estado.gR, R_ESCALA_MAX); girar(medR.fantasma, estado.gRFant, R_ESCALA_MAX);
+  girar(medD.aguja, estado.gD, 1);            girar(medD.fantasma, estado.gDFant, 1);
+  medR.prog.setAttribute('stroke-dasharray', (100*estado.gR/R_ESCALA_MAX) + ' 100');
+  medD.prog.setAttribute('stroke-dasharray', (100*estado.gD) + ' 100');
+  actualizarTextos(); textoMomento(); ajustarLienzo();
+})();
+
+})();
+</script>
+
+<script>
+/* ===========================================================================
+   AMBIENTE VISUAL (v2): cielo estrellado y agujero negro de la portada.
+   Es puramente decorativo (aria-hidden): no cambia ningún texto ni dato.
+   Se mantiene en un bloque aparte para que quede claro qué es contenido
+   (el script de arriba) y qué es ambientación (este).
+   Principios de rendimiento para el teléfono:
+     - Las estrellas se dibujan UNA vez; luego solo se mueven con transform.
+     - El agujero negro se calcula en un lienzo pequeño y se amplía, a 30 fps,
+       y se detiene si no se ve en pantalla o si la pestaña está oculta.
+     - Con «reducir movimiento» todo se dibuja una sola vez, sin animación.
+=========================================================================== */
+(function(){
+'use strict';
+var reducir = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Generador pseudoaleatorio con semilla (mulberry32): así el cielo es siempre
+   el mismo y no hay parpadeos al recargar o redimensionar. */
+function azar(seed){
+  return function(){
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------------------------------------------------------------------------
+   1. CAMPO DE ESTRELLAS (tres capas con paralaje muy lento)
+   Cada capa es un canvas del doble de la altura de la pantalla: el patrón de
+   estrellas se dibuja dos veces seguidas, así al desplazarlo con módulo no se
+   nota el salto (mosaico vertical continuo).
+--------------------------------------------------------------------------- */
+var cielo = document.getElementById('cielo');
+var capas = [];            /* {cv, f, T} para el paralaje */
+var anchoCielo = 0;
+
+/* Colores reales de estrellas: azuladas, blancas, doradas y alguna anaranjada. */
+var COLORES = ['255,255,255','255,255,255','200,220,255','170,200,255','255,236,200','255,206,150'];
+
+function construirCielo(){
+  if (!cielo) return;
+  var W = window.innerWidth, T = Math.max(window.innerHeight, 480);
+  anchoCielo = W;
+  cielo.querySelectorAll('canvas').forEach(function(c){ c.remove(); });
+  capas = [];
+  /* Definición de capas: densidad (estrellas por px²), tamaño, brillo, factor de paralaje y resolución. */
+  var defs = [
+    {dens:1/3000,  rmin:.35, rmax:.8,  alfa:.55, f:.015, dpr:1,   clase:''},
+    {dens:1/9000,  rmin:.6,  rmax:1.15,alfa:.8,  f:.04,  dpr:1.5, clase:'tit1'},
+    {dens:1/30000, rmin:1.0, rmax:1.9, alfa:1,   f:.08,  dpr:2,   clase:'tit2', brillo:true}
+  ];
+  defs.forEach(function(d, idx){
+    var rnd = azar(1000 + idx*77);
+    var c = document.createElement('canvas');
+    var dpr = Math.min(d.dpr, window.devicePixelRatio || 1);
+    c.width = Math.round(W*dpr); c.height = Math.round(2*T*dpr);
+    c.style.width = W + 'px'; c.style.height = (2*T) + 'px';
+    if (d.clase) c.className = d.clase;
+    var g = c.getContext('2d'); g.scale(dpr,dpr);
+    var n = Math.round(W*T*d.dens);
+    for (var i = 0; i < n; i++){
+      var x = rnd()*W, y = rnd()*T, r = d.rmin + Math.pow(rnd(),2.2)*(d.rmax-d.rmin);
+      var col = COLORES[Math.floor(rnd()*COLORES.length)], a = d.alfa*(0.45 + 0.55*rnd());
+      /* Se dibuja en y y en y+T para que el mosaico vertical sea continuo. */
+      for (var k = 0; k < 2; k++){
+        var yy = y + k*T;
+        if (d.brillo && r > 1.5){
+          /* Las pocas estrellas más brillantes llevan un halo suave. */
+          var h = g.createRadialGradient(x,yy,0,x,yy,r*5);
+          h.addColorStop(0,'rgba('+col+','+(a*0.5)+')'); h.addColorStop(1,'rgba('+col+',0)');
+          g.fillStyle = h; g.beginPath(); g.arc(x,yy,r*5,0,6.2832); g.fill();
+        }
+        g.fillStyle = 'rgba('+col+','+a+')';
+        g.beginPath(); g.arc(x,yy,r,0,6.2832); g.fill();
+      }
+    }
+    cielo.appendChild(c);
+    capas.push({cv:c, f:d.f, T:T});
+  });
+  mover();
+}
+
+/* Paralaje: cada capa se desplaza una fracción del scroll (las lejanas casi
+   nada), con módulo T para que el mosaico se repita sin saltos. */
+var pendiente = false;
+function mover(){
+  pendiente = false;
+  var sy = window.pageYOffset || 0;
+  capas.forEach(function(L){
+    var dy = reducir ? 0 : (sy*L.f) % L.T;
+    L.cv.style.transform = 'translate3d(0,' + (-dy) + 'px,0)';
+  });
+}
+window.addEventListener('scroll', function(){
+  if (reducir || pendiente) return;
+  pendiente = true; requestAnimationFrame(mover);
+}, {passive:true});
+/* Solo se reconstruye si cambia el ANCHO (en móvil la barra del navegador
+   cambia la altura al hacer scroll y no queremos redibujar por eso). */
+window.addEventListener('resize', function(){
+  if (Math.abs(window.innerWidth - anchoCielo) > 40) construirCielo();
+});
+construirCielo();
+
+/* ---------------------------------------------------------------------------
+   2. AGUJERO NEGRO DE LA PORTADA
+   Imagen estilizada, calculada píxel a píxel en un lienzo pequeño:
+     - sombra negra (el horizonte visto desde lejos),
+     - anillo de fotones: línea fina y muy brillante pegada a la sombra,
+     - imagen «doblada» del disco por la gravedad: el arco que pasa por
+       encima (y un hilo por debajo) de la sombra,
+     - la mitad delantera del disco, que cruza por delante de la sombra,
+     - efecto Doppler: el lado que se acerca (izquierda) brilla más,
+     - rotación diferencial: el gas interior gira más rápido que el exterior.
+   Es una ilustración artística inspirada en las imágenes reales, no una
+   simulación física exacta.
+--------------------------------------------------------------------------- */
+var hc = document.getElementById('heroBH');
+if (hc){
+  var hx = hc.getContext('2d');
+  var buf = document.createElement('canvas'), bx = buf.getContext('2d');
+  var bloom = document.createElement('canvas'), blx = bloom.getContext('2d');
+  var W, H, bw, bh, datos, activos, nAct, imagen, px32;
+  var visible = true, corriendo = false, tUltimo = 0, tSim = 0;
+
+  /* Rampa de color del disco (de oscuro a blanco cálido), 256 pasos, como
+     tabla para no calcular mezclas en cada píxel. */
+  var RAMPA = new Uint8Array(256*3);
+  (function(){
+    var paradas = [[0,[0,0,0]],[.16,[62,8,10]],[.34,[165,44,10]],[.56,[255,125,28]],[.78,[255,196,104]],[1,[255,246,228]]];
+    for (var i = 0; i < 256; i++){
+      var v = i/255, j = 0;
+      while (j < paradas.length-2 && v > paradas[j+1][0]) j++;
+      var a = paradas[j], b = paradas[j+1], u = (v - a[0])/(b[0]-a[0]);
+      for (var k = 0; k < 3; k++) RAMPA[i*3+k] = a[1][k] + (b[1][k]-a[1][k])*u;
+    }
+  })();
+  function suavizar(a,b,x){ var t = Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); }
+
+  /* Calcula tamaños y precalcula todo lo que NO cambia con el tiempo (geometría,
+     brillo base, Doppler) para cada píxel relevante. Solo se rehace al
+     cambiar el tamaño de la portada. */
+  function preparar(){
+    var cont = hc.parentElement;
+    W = cont.clientWidth; H = cont.clientHeight;
+    var movil = W < 820;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    hc.width = Math.round(W*dpr); hc.height = Math.round(H*dpr);
+    hx.setTransform(dpr,0,0,dpr,0,0);
+    /* Posición y tamaño del agujero: arriba y centrado en móvil, a la derecha en escritorio. */
+    var cxp = movil ? W*0.5 : W*0.74;
+    var cyp = movil ? Math.min(250, H*0.36) : H*0.5;
+    var s = movil ? Math.min(W*0.105, 46) : Math.min(H*0.16, W*0.072);   /* radio de la sombra en px */
+    cont.style.setProperty('--bhx', (100*cxp/W).toFixed(1) + '%');
+    cont.style.setProperty('--bhy', cyp.toFixed(0) + 'px');
+    /* Resolución del lienzo de cálculo: limitada para cuidar la batería. */
+    var tope = movil ? 130000 : 330000;
+    var esc = Math.min(1, Math.sqrt(tope/(W*H)));
+    bw = Math.max(80, Math.round(W*esc)); bh = Math.max(80, Math.round(H*esc));
+    buf.width = bw; buf.height = bh;
+    bloom.width = Math.max(16, Math.round(bw/6)); bloom.height = Math.max(16, Math.round(bh/6));
+    imagen = bx.createImageData(bw, bh); px32 = imagen.data;
+
+    var K = 0.2;                       /* inclinación: cociente de ejes de la elipse del disco */
+    var RIN = 1.75, ROUT = movil ? 3.7 : 3.5;   /* radios interior y exterior del disco, en radios de sombra */
+    var ids = [], tmp = [];
+    for (var j = 0; j < bh; j++){
+      for (var i = 0; i < bw; i++){
+        var x = ((i+0.5)/esc - cxp)/s, y = -((j+0.5)/esc - cyp)/s;   /* coordenadas con la sombra de radio 1, y hacia arriba */
+        var rho = Math.sqrt(x*x + y*y);
+        var Y = y/K, R = Math.sqrt(x*x + Y*Y);
+        /* Sombra: opaca dentro de rho<1, con borde suave. */
+        var sa = 1 - suavizar(0.985, 1.0, rho);
+        /* Anillo de fotones: un trazo muy fino y otro más ancho y tenue. */
+        var ir = 1.9*Math.exp(-Math.pow((rho-1.016)/0.02, 2)) + 0.5*Math.exp(-Math.pow((rho-1.05)/0.1, 2));
+        /* Imagen doblada del disco: arco brillante sobre la sombra. */
+        var cosf = x/Math.max(rho,1e-6), senf = y/Math.max(rho,1e-6);
+        var pw = 0.12 + 0.88*suavizar(-0.25, 0.85, senf);              /* fuerte arriba, débil abajo */
+        var iw = rho > 1 ? 1.15*Math.exp(-(rho-1.0)/0.27)*suavizar(1.0,1.04,rho)*pw*(1 - 0.45*cosf)*(1 - suavizar(2.6,4.2,rho)) : 0;
+        /* Disco directo: mitad delantera (y<0) siempre; la trasera solo hacia los lados. */
+        var idk = 0;
+        if (R > RIN*0.9 && R < ROUT+0.1){
+          var peso = (y < 0) ? 1 : suavizar(1.3, 2.2, Math.abs(x));
+          var base = Math.pow(RIN/R, 1.55)*suavizar(RIN, RIN+0.45, R)*(1 - suavizar(ROUT-1.5, ROUT, R));
+          var dop = Math.max(0.25, 1 - 0.5*x/R);                        /* Doppler: izquierda más brillante */
+          idk = 1.6*base*peso*dop*Math.sqrt(dop);
+        }
+        if (sa > 0.001 || ir > 0.004 || iw > 0.004 || idk > 0.004){
+          ids.push(j*bw + i);
+          tmp.push(sa, ir, iw, idk, R, Math.atan2(Y, x), Math.atan2(y, x));
+        }
+      }
+    }
+    nAct = ids.length; activos = new Uint32Array(ids); datos = new Float32Array(tmp);
+    px32.fill(0);
+  }
+
+  /* Dibuja un fotograma al tiempo t (segundos de simulación). */
+  function fotogramaBH(t){
+    var d = datos, A = activos, o = px32;
+    for (var n = 0; n < nAct; n++){
+      var q = n*7, sa = d[q], ir = d[q+1], iw = d[q+2], idk = d[q+3], R = d[q+4], thd = d[q+5], thw = d[q+6];
+      var P0 = 0, P1 = 0, P2 = 0, a = sa;                     /* color premultiplicado y opacidad acumulados */
+      /* Luz del arco doblado y del anillo (se suman), con textura que gira lentamente. */
+      var il = ir + (iw > 0.004 ? iw*(0.86 + 0.14*Math.sin(5*(thw - t*0.45))) : 0);
+      if (il > 0.004){
+        /* Mapeo tonal suave (1 − e^−kI): evita que el brillo se queme a blanco plano. */
+        var tl = 1 - Math.exp(-1.25*il), a1 = tl, ci = ((tl*255)|0)*3;
+        P0 = RAMPA[ci]*a1 + P0*(1-a1); P1 = RAMPA[ci+1]*a1 + P1*(1-a1); P2 = RAMPA[ci+2]*a1 + P2*(1-a1);
+        a = a1 + a*(1-a1);
+      }
+      /* Disco delantero, por encima de todo lo anterior; su textura gira más rápido cerca del centro. */
+      if (idk > 0.004){
+        var fase = thd - t*0.9/(R*Math.sqrt(R));
+        var m = 0.72 + 0.18*Math.sin(7*fase + R*2.0) + 0.1*Math.sin(15*fase - R*4.0);   /* vetas del gas que giran */
+        var ti = 1 - Math.exp(-1.25*idk*m), a2 = ti, c2 = ((ti*255)|0)*3;   /* mismo mapeo tonal para el disco */
+        P0 = RAMPA[c2]*a2 + P0*(1-a2); P1 = RAMPA[c2+1]*a2 + P1*(1-a2); P2 = RAMPA[c2+2]*a2 + P2*(1-a2);
+        a = a2 + a*(1-a2);
+      }
+      var p = A[n]*4;
+      if (a > 0.003){ o[p] = P0/a; o[p+1] = P1/a; o[p+2] = P2/a; o[p+3] = a*255; } else o[p+3] = 0;
+    }
+    bx.putImageData(imagen, 0, 0);
+    /* Composición final: imagen nítida + un resplandor (bloom) aditivo ampliado de una versión muy reducida. */
+    hx.clearRect(0,0,W,H);
+    hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high';
+    hx.globalCompositeOperation = 'source-over'; hx.globalAlpha = 1;
+    hx.drawImage(buf, 0, 0, W, H);
+    blx.clearRect(0,0,bloom.width,bloom.height);
+    blx.drawImage(buf, 0, 0, bloom.width, bloom.height);
+    hx.globalCompositeOperation = 'lighter'; hx.globalAlpha = 0.85;
+    hx.drawImage(bloom, 0, 0, W, H);
+    hx.globalCompositeOperation = 'source-over'; hx.globalAlpha = 1;
+  }
+
+  /* Bucle de animación a ~30 fps, que se detiene solo si no hace falta. */
+  function bucle(ts){
+    if (!(visible && !document.hidden)){ corriendo = false; return; }
+    if (ts - tUltimo >= 33){
+      tSim += Math.min((ts - tUltimo)/1000, 0.1); tUltimo = ts;
+      fotogramaBH(tSim);
+    }
+    requestAnimationFrame(bucle);
+  }
+  function arrancar(){
+    if (reducir){ fotogramaBH(2.0); return; }          /* sin movimiento: un solo fotograma */
+    if (!corriendo && visible && !document.hidden){ corriendo = true; tUltimo = 0; requestAnimationFrame(bucle); }
+  }
+  preparar(); fotogramaBH(2.0); arrancar();
+  /* Pausa cuando la portada sale de pantalla (ahorra batería al leer más abajo). */
+  if (window.IntersectionObserver){
+    new IntersectionObserver(function(e){ visible = e[0].isIntersecting; if (visible) arrancar(); }).observe(hc.parentElement);
+  }
+  document.addEventListener('visibilitychange', arrancar);
+  var anchoPrev = window.innerWidth;
+  window.addEventListener('resize', function(){
+    /* Solo si cambia el ancho (ignora el cambio de altura de la barra del navegador). */
+    if (Math.abs(window.innerWidth - anchoPrev) < 2) return;
+    anchoPrev = window.innerWidth; preparar(); fotogramaBH(tSim || 2.0);
+  });
+}
+})();
+</script>
+</body>
+</html>
